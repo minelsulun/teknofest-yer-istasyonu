@@ -1,0 +1,49 @@
+# TEKNOFEST Yer İstasyonu — Yüksek İrtifa
+
+Roket ve görev yükünden LoRa ile gelen **binary** telemetriyi COM porttan okuyup gerçek zamanlı panelde gösteren Node.js yer istasyonu.
+
+## Kurulum (internet varken, saha gününden ÖNCE)
+
+1. **Node 24 LTS** kur (https://nodejs.org — LTS). Node 25 desteklenmez (EOL). `nvm` varsa: `nvm install 24 && nvm use`.
+2. `npm install` — serialport'un platforma özel prebuilt'i indirilir; **yarışma laptopunda da internetliyken bir kez çalıştırılmalı**.
+3. Frontend kütüphaneleri `public/vendor/` altında commit'lidir; internet gerekmez. (Sürüm yükseltince: `npm run vendor` + commit.)
+
+## Çalıştırma
+
+| Komut | Ne yapar |
+|---|---|
+| `npm start` | Paneli aç, gerçek seri porta UI'dan bağlan |
+| `npm run mock` | Simüle uçuş (10 Hz, gerçek zamanlı) |
+| `npm run mock:fast` | Simüle uçuş 5× hızlı |
+| `npm run stress` | 100 Hz + bozulma enjeksiyonu (stres testi) |
+| `npm run replay -- logs/<oturum>` | Kayıtlı ham uçuşu aynen oynat |
+| `npm test` | Birim testleri |
+
+Panel: **http://localhost:8080** (tam ekran düğmesi sağ üstte).
+
+> **Not:** Zaman ölçekli oynatmada (`mock:fast`, `--time-scale N`) barodan türetilen dikey hız
+> N kat şişer — E306 gibi hız eşikli hatalar yanlış tetiklenebilir. Bu hızlı oynatmanın bilinen
+> artefaktıdır; gerçek zamanlı (`npm run mock`) ve gerçek uçuşta doğru çalışır.
+
+## Saha günü kontrol listesi
+
+- [ ] Laptop uykusu/ekran kapanması KAPALI (panelde Wake Lock var ama OS ayarı da kapat)
+- [ ] LoRa alıcı(lar) takılı: macOS `/dev/cu.usbserial-*` (tty değil **cu**), Windows `COMx`
+- [ ] Windows: CH340/CP2102 sürücüleri kurulu (offline kurulumlar `tools/` klasöründe tutulur)
+- [ ] Baud doğru (modül varsayılanı çoğu zaman **9600**'dür, UI'dan seçilir)
+- [ ] Roket ve görev yükü alıcıları **ayrı portlara**, panelde doğru kaynağa atanmış
+- [ ] `logs/` diskinde yer var; her oturum ham `.bin` + `.jsonl` kaydeder
+
+## Mimari (özet)
+
+```
+Seri port / Simülatör → Framer (resync) → Decoder (tablo güdümlü) → FlightState + ErrorEngine
+                                                                   → WS 20 Hz → Panel (60 fps)
+                                                                   → Logger (.bin + .jsonl)
+```
+
+- Paket tanımları **tek yerde**: `src/protocol/packets.js` (0x01 telemetri 25 B, 0x02 GPS 14 B)
+- Uçuş durum **bit pozisyonları**: `config/default.json` → firmware ekibiyle netleştirilecek
+- Terminal basım formatı: `src/log/formatter.js` (hakem formatı gelince tek fonksiyon değişir)
+- Hata kodları kataloğu: `src/errors/errorCodes.js` (E1xx iletişim, E2xx sensör, E3xx uçuş, E4xx yer istasyonu)
+- HYİ (hakem yer istasyonu) encoder'ı: `src/protocol/hyiEncoder.js` — güncel yıl EK-8 ile doğrulanmadan kullanılmaz

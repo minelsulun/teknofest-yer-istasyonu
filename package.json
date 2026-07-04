@@ -1,0 +1,26 @@
+{
+  "name": "teknofest-yer-istasyonu",
+  "version": "0.1.0",
+  "description": "TEKNOFEST Yüksek İrtifa Roket Yarışması yer istasyonu — binary LoRa telemetri paneli",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20 <25"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "mock": "node src/server.js --sim",
+    "mock:fast": "node src/server.js --sim --time-scale 5",
+    "stress": "node src/server.js --sim --rate 100 --faults garbage,dropbytes",
+    "replay": "node src/server.js --replay",
+    "test": "node --test",
+    "vendor": "node scripts/vendor.js"
+  },
+  "dependencies": {
+    "express": "~5.2.0",
+    "serialport": "13.0.0",
+    "three": "0.185.0",
+    "uplot": "1.6.32",
+    "ws": "8.21.0"
+  }
+}

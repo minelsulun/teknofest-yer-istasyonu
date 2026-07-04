@@ -1,0 +1,58 @@
+{
+  "http": { "port": 8080 },
+  "serial": {
+    "defaultBaud": 115200,
+    "bauds": [9600, 19200, 38400, 57600, 115200]
+  },
+  "sources": {
+    "rocket":  { "label": "ROKET",      "nominalHz": 10 },
+    "payload": { "label": "GÖREV YÜKÜ", "nominalHz": 10 }
+  },
+  "broadcast": {
+    "intervalMs": 50,
+    "maxBufferedBytes": 262144
+  },
+  "flightBits": {
+    "_comment": "uint16 uçuş durum bitleri — bit pozisyonları uçuş yazılımı ekibiyle NETLEŞTİRİLECEK. Simülatör de aynı haritayı kullanır.",
+    "launch": 0,
+    "burnout": 1,
+    "apogee": 2,
+    "descent": 3,
+    "separation": 4,
+    "drogue": 5,
+    "main": 6,
+    "landed": 7
+  },
+  "thresholds": {
+    "packetTimeoutMs": 2000,
+    "rateLowFactor": 0.5,
+    "resyncBurstBytesPerSec": 200,
+    "gpsNoFixSec": 10,
+    "minSatellites": 4,
+    "maxHdop": 5,
+    "frozenAltSec": 3,
+    "frozenImuSec": 3,
+    "ballisticDescentMs": 35,
+    "ballisticBelowAltM": 1000,
+    "separationAltM": 5500,
+    "separationAngleDeg": 15,
+    "mainChuteAltM": 550,
+    "drogueWarnAltM": 5000,
+    "mainWarnAltM": 400,
+    "burnoutBitDeadlineSec": 20,
+    "boostMaxTiltDeg": 30,
+    "launchDetectAltM": 30,
+    "launchDetectVsMs": 20,
+    "landedVsMs": 1,
+    "landedHoldSec": 5
+  },
+  "sim": {
+    "rateHz": 10,
+    "gpsHz": 5,
+    "timeScale": 1,
+    "launchSite": { "lat": 38.6841, "lon": 33.1936, "groundMslM": 950 },
+    "prelaunchSec": 8
+  },
+  "log": { "flushMs": 1000, "printEveryNth": 1 },
+  "hyi": { "teamId": 0, "_comment": "EK-8 güncel yıl formatı doğrulanmadan doldurulmayacak" }
+}
