@@ -17,8 +17,16 @@ export function connectWS() {
       store.errors = m.errors ?? [];
       for (const [name, s] of Object.entries(m.series ?? {})) {
         store.ensureSeries(name).seed(s);
+        for (let i = 0; i < s.t.length; i++) {
+          const mp = store.maxPoint[name];
+          if (!mp || s.alt[i] > mp.alt) store.maxPoint[name] = { t: s.t[i], alt: s.alt[i] };
+        }
       }
-      store.dirty = store.seriesDirty = store.eventsDirty = true;
+      for (const [name, tr] of Object.entries(m.gpsTrack ?? {})) {
+        store.gpsTrack[name] = undefined; // taze başla (hello = tam durum)
+        for (let i = 0; i < tr.lat.length; i++) store.addGps(name, tr.lat[i], tr.lon[i]);
+      }
+      store.dirty = store.seriesDirty = store.eventsDirty = store.gpsDirty = true;
       return;
     }
     // frame
@@ -27,10 +35,14 @@ export function connectWS() {
     store.errors = m.errors ?? [];
     if (m.deltas) {
       for (const [name, rows] of Object.entries(m.deltas)) {
-        const ser = store.ensureSeries(name);
-        for (const [t, alt, vs] of rows) ser.push(t, alt, vs);
+        for (const [t, alt, vs] of rows) store.pushSample(name, t, alt, vs);
       }
       store.seriesDirty = true;
+    }
+    if (m.gpsDeltas) {
+      for (const [name, rows] of Object.entries(m.gpsDeltas)) {
+        for (const [lat, lon] of rows) store.addGps(name, lat, lon);
+      }
     }
     if (m.events?.length) {
       store.events.push(...m.events);

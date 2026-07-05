@@ -1,44 +1,64 @@
 import { store } from '../store.js';
+import { makeTween } from '../lib/tween.js';
 
 const RECOVERY = { 0: 'AÇILMADI', 2: 'SÜRÜKLENME', 3: 'ANA', 4: 'İKİSİ DE' };
 let el;
-const cardEls = {};
+const C = {}; // key → {val, trend, tween, root}
 
-function card(key, label, wide = false) {
+function card(key, label, { unit = '', wide = false, tween = null } = {}) {
   const d = document.createElement('div');
   d.className = `card${wide ? ' wide' : ''}`;
-  d.innerHTML = `<div class="k">${label}</div><div class="v">—</div>`;
-  cardEls[key] = d.querySelector('.v');
+  d.innerHTML = `<div class="k">${label}</div>
+    <div class="v"><span class="val">—</span>${unit ? `<small> ${unit}</small>` : ''}<span class="trend"></span></div>`;
   el.appendChild(d);
+  const val = d.querySelector('.val');
+  C[key] = {
+    root: d.querySelector('.v'),
+    val,
+    trend: d.querySelector('.trend'),
+    tween: tween ? makeTween((v) => { val.textContent = tween(v); }) : null,
+  };
 }
 
 export function init() {
   el = document.getElementById('tel-cards');
-  card('alt', 'İRTİFA');
-  card('vs', 'DİKEY HIZ');
-  card('pressure', 'BASINÇ');
-  card('angle', 'ROKET AÇISI');
-  card('maxAlt', 'MAKS. İRTİFA');
+  card('alt', 'İRTİFA', { unit: 'm', tween: (v) => v.toFixed(1) });
+  card('vs', 'DİKEY HIZ', { unit: 'm/s', tween: (v) => (v > 0 ? '+' : '') + v.toFixed(1) });
+  card('pressure', 'BASINÇ', { unit: 'hPa', tween: (v) => v.toFixed(1) });
+  card('angle', 'ROKET AÇISI', { unit: '° dikeyden' });
+  card('maxAlt', 'MAKS. İRTİFA', { unit: 'm', tween: (v) => v.toFixed(0) });
   card('recovery', 'KURTARMA');
-  card('phase', 'FAZ', true);
+  card('phase', 'FAZ', { wide: true });
 }
 
-function set(key, html, cls = '') {
-  const e = cardEls[key];
-  if (e.innerHTML !== html) e.innerHTML = html;
+function setPlain(key, html, cls = '') {
+  const c = C[key];
+  if (c.val.innerHTML !== html) c.val.innerHTML = html;
   const want = `v ${cls}`.trim();
-  if (e.className !== want) e.className = want;
+  if (c.root.className !== want) c.root.className = want;
+}
+
+function setTrend(key, dir) {
+  const c = C[key];
+  const [ch, cls] = dir > 0 ? ['▲', 'trend up'] : dir < 0 ? ['▼', 'trend down'] : ['', 'trend flat'];
+  if (c.trend.textContent !== ch) c.trend.textContent = ch;
+  if (c.trend.className !== cls) c.trend.className = cls;
 }
 
 export function render() {
   const st = store.selState();
   if (!st?.tel) return;
   const t = st.tel;
-  set('alt', `${t.altitude.toFixed(1)} <small>m</small>`);
-  set('vs', `${st.vs > 0 ? '+' : ''}${st.vs.toFixed(1)} <small>m/s</small>`, st.vs < -30 ? 'warn' : '');
-  set('pressure', `${t.pressure.toFixed(1)} <small>hPa</small>`);
-  set('angle', `${t.rocketAngle}<small>° (dikeyden)</small>`);
-  set('maxAlt', `${st.maxAlt.toFixed(0)} <small>m</small>`);
-  set('recovery', RECOVERY[t.recovery] ?? String(t.recovery), t.recovery >= 2 ? 'ok' : '');
-  set('phase', st.phaseName ?? '—');
+
+  C.alt.tween(t.altitude);
+  setTrend('alt', st.vs > 1.5 ? 1 : st.vs < -1.5 ? -1 : 0);
+  C.vs.tween(st.vs);
+  C.vs.root.className = `v${st.vs < -30 ? ' warn' : ''}`;
+  C.pressure.tween(t.pressure);
+  setPlain('angle', String(t.rocketAngle));
+  C.maxAlt.tween(st.maxAlt);
+
+  const rec = RECOVERY[t.recovery] ?? String(t.recovery);
+  setPlain('recovery', `<span class="statdot${t.recovery >= 2 ? ' ok' : ''}"></span>${rec}`, t.recovery >= 2 ? 'ok' : '');
+  setPlain('phase', st.phaseName ?? '—');
 }

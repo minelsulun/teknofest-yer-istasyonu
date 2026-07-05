@@ -1,5 +1,6 @@
 {
   "http": { "port": 8080 },
+  "mission": { "name": "YÜKSEK İRTİFA" },
   "serial": {
     "defaultBaud": 115200,
     "bauds": [9600, 19200, 38400, 57600, 115200]

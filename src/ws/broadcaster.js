@@ -28,9 +28,11 @@ export class Broadcaster {
         thresholds: this.cfg.thresholds,
         bauds: this.cfg.serial.bauds,
         defaultBaud: this.cfg.serial.defaultBaud,
+        mission: this.cfg.mission ?? null,
       },
       sources_state: this.hub.snapshot(),
       series: this.hub.backfill(),
+      gpsTrack: this.hub.backfillGps(),
       events: this.hub.events.slice(-100),
       errors: this.engine.active(),
     }));
@@ -38,6 +40,7 @@ export class Broadcaster {
 
   #frame() {
     const deltas = this.hub.drainDeltas();
+    const gpsDeltas = this.hub.drainGpsDeltas();
     const events = this.hub.drainEvents();
     if (this.wss.clients.size === 0) return; // seri tam geçmişte duruyor; delta kaybı sorun değil
     const base = {
@@ -47,7 +50,7 @@ export class Broadcaster {
       events,
       errors: this.engine.active(),
     };
-    const full = JSON.stringify({ ...base, deltas });
+    const full = JSON.stringify({ ...base, deltas, gpsDeltas });
     const lite = JSON.stringify(base); // tampon şişmiş istemciye deltasız anlık durum
     for (const ws of this.wss.clients) {
       if (ws.readyState !== ws.OPEN) continue;

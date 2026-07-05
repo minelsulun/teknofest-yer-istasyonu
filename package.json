@@ -22,5 +22,9 @@
     "three": "0.185.0",
     "uplot": "1.6.32",
     "ws": "8.21.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.2.8",
+    "@fontsource/jetbrains-mono": "^5.2.8"
   }
 }

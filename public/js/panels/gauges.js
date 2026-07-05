@@ -1,80 +1,82 @@
-// SpaceX yayın ekranı tarzı dairesel göstergeler (canvas, bağımlılıksız).
-// HIZ: barodan türetilen dikey hız (0x01'de hız alanı yok — dürüst etiket!)
+// SVG dairesel göstergeler: degrade yay + uç parlak nokta + eşik çentikleri.
+// DPI'dan bağımsız keskin; değerler tween'li. HIZ = barodan türetilen dikey hız (dürüst etiket).
 
 import { store } from '../store.js';
+import { makeTween } from '../lib/tween.js';
 
-const START = (-210 * Math.PI) / 180; // yay başlangıcı
-const SWEEP = (240 * Math.PI) / 180;
+const CX = 75, CY = 78, R = 54;
+const START = -210, SWEEP = 240; // derece; yay üstten geçer, alt taraf açık
+const d2r = Math.PI / 180;
+const pol = (deg, r = R) => [CX + r * Math.cos(deg * d2r), CY + r * Math.sin(deg * d2r)];
 
-let speedCv, altCv;
+let gSpeed, gAlt;
+
+function mkGauge(mount, { max, unit, label, gradId, c1, c2, thresholds = [] }) {
+  const [sx, sy] = pol(START);
+  const [ex, ey] = pol(START + SWEEP);
+  const arc = `M ${sx.toFixed(2)} ${sy.toFixed(2)} A ${R} ${R} 0 1 1 ${ex.toFixed(2)} ${ey.toFixed(2)}`;
+
+  const ticks = Array.from({ length: 7 }, (_, i) => {
+    const a = START + (SWEEP * i) / 6;
+    const [x1, y1] = pol(a, R - 11); const [x2, y2] = pol(a, R - 6);
+    return `<line class="g-tick" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="1.5"/>`;
+  }).join('');
+
+  const thr = thresholds.map((v) => {
+    const a = START + SWEEP * Math.min(1, v / max);
+    const [x1, y1] = pol(a, R + 4); const [x2, y2] = pol(a, R + 9);
+    return `<line class="g-thresh" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="2"/>`;
+  }).join('');
+
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 150 150');
+  svg.setAttribute('class', 'gauge');
+  svg.innerHTML = `
+    <defs><linearGradient id="${gradId}" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/>
+    </linearGradient></defs>
+    <path class="g-track" d="${arc}" fill="none" stroke-width="9" stroke-linecap="round"/>
+    ${ticks}${thr}
+    <path class="g-val" d="${arc}" fill="none" stroke="url(#${gradId})" stroke-width="9"
+      stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+    <circle class="g-dot" r="4.5" fill="${c2}" opacity="0"/>
+    <text class="g-value" x="${CX}" y="${CY + 2}" text-anchor="middle">0</text>
+    <text class="g-unit" x="${CX}" y="${CY + 17}" text-anchor="middle">${unit}</text>
+    <text class="g-label" x="${CX}" y="${CY + 45}" text-anchor="middle">${label}</text>`;
+  mount.appendChild(svg);
+
+  const valPath = svg.querySelector('.g-val');
+  const dot = svg.querySelector('.g-dot');
+  const txt = svg.querySelector('.g-value');
+  const set = makeTween((v) => {
+    const frac = Math.max(0, Math.min(1, v / max));
+    valPath.setAttribute('stroke-dashoffset', String(100 - frac * 100));
+    const [dx, dy] = pol(START + SWEEP * frac);
+    dot.setAttribute('cx', dx.toFixed(1));
+    dot.setAttribute('cy', dy.toFixed(1));
+    dot.setAttribute('opacity', frac > 0.004 ? '0.95' : '0');
+    txt.textContent = String(Math.round(v));
+  });
+  return { set };
+}
 
 export function init() {
-  speedCv = setup(document.getElementById('g-speed'));
-  altCv = setup(document.getElementById('g-alt'));
-}
-
-function setup(canvas) {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  canvas.width = 150 * dpr;
-  canvas.height = 150 * dpr;
-  const ctx = canvas.getContext('2d');
-  ctx.scale(dpr, dpr);
-  return { canvas, ctx };
-}
-
-function draw({ ctx }, { value, max, label, unit, color }) {
-  const cx = 75, cy = 78, r = 58;
-  ctx.clearRect(0, 0, 150, 150);
-
-  // zemin yayı
-  ctx.lineWidth = 9;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = '#212b38';
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, START, START + SWEEP);
-  ctx.stroke();
-
-  // değer yayı
-  const frac = Math.max(0, Math.min(1, value / max));
-  if (frac > 0.003) {
-    ctx.strokeStyle = color;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, START, START + SWEEP * frac);
-    ctx.stroke();
-  }
-
-  // tikler
-  ctx.strokeStyle = '#3a4757';
-  ctx.lineWidth = 1.5;
-  for (let i = 0; i <= 6; i++) {
-    const a = START + (SWEEP * i) / 6;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * (r - 12), cy + Math.sin(a) * (r - 12));
-    ctx.lineTo(cx + Math.cos(a) * (r - 7), cy + Math.sin(a) * (r - 7));
-    ctx.stroke();
-  }
-
-  // değer + etiket
-  ctx.fillStyle = '#dbe4ee';
-  ctx.font = '800 24px -apple-system, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(String(Math.round(value)), cx, cy + 2);
-  ctx.fillStyle = '#7a8794';
-  ctx.font = '600 10px -apple-system, sans-serif';
-  ctx.fillText(unit, cx, cy + 16);
-  ctx.font = '700 10px -apple-system, sans-serif';
-  ctx.fillText(label, cx, cy + 44);
+  const wrap = document.querySelector('.gaugewrap');
+  wrap.innerHTML = ''; // eski canvas'ların yerine SVG
+  gSpeed = mkGauge(wrap, {
+    max: 1200, unit: 'km/h', label: 'DİKEY HIZ', gradId: 'gg-speed',
+    c1: '#2596c4', c2: '#7fe3ff',
+  });
+  gAlt = mkGauge(wrap, {
+    max: 7000, unit: 'm', label: 'İRTİFA', gradId: 'gg-alt',
+    c1: '#c47f2a', c2: '#ffd08a',
+    thresholds: [550, 5500], // ana paraşüt + ayrılma eşikleri
+  });
 }
 
 export function render() {
   const st = store.selState();
   if (!st?.tel) return;
-  draw(speedCv, {
-    value: Math.abs(st.vs) * 3.6, max: 1200,
-    label: 'DİKEY HIZ', unit: 'km/h', color: '#4dd2ff',
-  });
-  draw(altCv, {
-    value: st.tel.altitude, max: 7000,
-    label: 'İRTİFA', unit: 'm', color: '#ffb454',
-  });
+  gSpeed.set(Math.abs(st.vs) * 3.6);
+  gAlt.set(st.tel.altitude);
 }

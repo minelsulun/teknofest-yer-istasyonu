@@ -19,7 +19,14 @@ Roket ve görev yükünden LoRa ile gelen **binary** telemetriyi COM porttan oku
 | `npm run replay -- logs/<oturum>` | Kayıtlı ham uçuşu aynen oynat |
 | `npm test` | Birim testleri |
 
-Panel: **http://localhost:8080** (tam ekran düğmesi sağ üstte).
+Panel: **http://localhost:8080**
+
+Panel kısayolları ve modlar:
+- **SUNUM** (kısayol `P`): jüri/seyirci ekranı — ayar panelleri gizlenir, 3D + saat + görev barı büyür, olay günlüğü tek satır ticker olur
+- **SES**: CRIT hatalarda sesli alarm (tarayıcı gereği bir kez tıklayıp etkinleştirmek gerekir; sentetik ses, dosya/internet gerekmez)
+- **TAM EKRAN** (kısayol `F`)
+- **FX** (3D köşesinde): yıldız/atmosfer/iz efektlerini zayıf makinede kapat
+- **SÜRÜKLENME İZİ** paneli: fırlatma noktasına göre roket/görev yükü konum izi + kurtarma ekibi için **mesafe @ kerteriz**
 
 > **Not:** Zaman ölçekli oynatmada (`mock:fast`, `--time-scale N`) barodan türetilen dikey hız
 > N kat şişer — E306 gibi hız eşikli hatalar yanlış tetiklenebilir. Bu hızlı oynatmanın bilinen

@@ -35,19 +35,46 @@ export const store = {
   sel: 'rocket',   // seçili kaynak (sekmeler)
   sources: {},     // kaynak → son durum anlık görüntüsü
   series: {},      // kaynak → Series
+  maxPoint: {},    // kaynak → {t, alt} — apogee işareti için
+  gpsTrack: {},    // kaynak → {origin, pts:[[x,y]…] m, last:{lat,lon,distM,bearingDeg}}
   events: [],
   errors: [],
   dirty: true,       // panel yeniden çizimi gerekli
   seriesDirty: true, // grafik yeniden çizimi gerekli
   eventsDirty: true,
+  gpsDirty: true,    // sürüklenme izi yeniden çizimi
 
   ensureSeries(name) {
     if (!this.series[name]) this.series[name] = new Series();
     return this.series[name];
   },
+  pushSample(name, t, alt, vs) {
+    this.ensureSeries(name).push(t, alt, vs);
+    const mp = this.maxPoint[name];
+    if (!mp || alt > mp.alt) this.maxPoint[name] = { t, alt };
+  },
+  // lat/lon → fırlatma noktası merkezli metre düzlemi (eşit-dikdörtgen yaklaşımı)
+  addGps(name, lat, lon) {
+    let tr = this.gpsTrack[name];
+    if (!tr) {
+      tr = this.gpsTrack[name] = { origin: { lat, lon }, pts: [], last: null };
+    }
+    const { origin } = tr;
+    const x = (lon - origin.lon) * 111320 * Math.cos(origin.lat * Math.PI / 180);
+    const y = (lat - origin.lat) * 110574;
+    const prev = tr.pts[tr.pts.length - 1];
+    if (!prev || Math.hypot(x - prev[0], y - prev[1]) > 1.5) {
+      tr.pts.push([x, y]);
+      if (tr.pts.length > 8000) tr.pts.splice(0, 1000);
+    }
+    const distM = Math.hypot(x, y);
+    const bearingDeg = (Math.atan2(x, y) * 180 / Math.PI + 360) % 360; // 0=K, 90=D
+    tr.last = { lat, lon, x, y, distM, bearingDeg };
+    this.gpsDirty = true;
+  },
   setSel(name) {
     this.sel = name;
-    this.dirty = this.seriesDirty = true;
+    this.dirty = this.seriesDirty = this.gpsDirty = true;
   },
   selState() { return this.sources[this.sel] ?? null; },
 };

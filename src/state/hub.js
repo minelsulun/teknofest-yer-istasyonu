@@ -27,6 +27,9 @@ export class Hub {
         flight: new FlightState(config),
         deltas: [],                          // frame başına yeni [t, alt, vs] üçlüleri
         series: { t: [], alt: [], vs: [] },  // tam uçuş (hello backfill)
+        gpsTrack: { lat: [], lon: [] },      // sürüklenme izi (hello backfill)
+        gpsDeltas: [],                       // frame başına yeni [lat, lon] çiftleri
+        lastTrackAt: 0, lastTrackLat: 0, lastTrackLon: 0,
       };
     }
   }
@@ -54,22 +57,42 @@ export class Hub {
         const prevRecovery = src.flight.tel?.recovery ?? 0;
         src.flight.updateTel(pkt, now);
         this.#pushSeries(src, now, pkt.altitude, src.flight.vs);
+        const tPlus = src.flight.t0 === null ? null : Math.round((now - src.flight.t0) / 100) / 10;
         if (src.flight.phase !== prevPhase) {
           this.event({ kind: 'phase', source: sourceName, severity: 'INFO',
+            phase: src.flight.phase, tPlus,
             message: `${src.label}: faz → ${PHASES[src.flight.phase]}` });
         }
         if (pkt.recovery !== prevRecovery) {
           this.event({ kind: 'recovery', source: sourceName, severity: 'INFO',
+            recovery: pkt.recovery, tPlus,
             message: `${src.label}: kurtarma → ${RECOVERY_LABELS[pkt.recovery] ?? pkt.recovery}` });
         }
       } else if (pkt._id === 2) {
         src.flight.updateGps(pkt, now);
+        if (pkt.gpsFix > 0) this.#trackGps(src, pkt, now);
       }
       this.logger?.telemetry(sourceName, pkt, now);
       // Terminal basımı (format: src/log/formatter.js — tek yer)
       const every = this.cfg.log.printEveryNth || 1;
       if (++this.printCounter % every === 0) console.log(formatPacketLine(src.label, pkt));
     }
+  }
+
+  // Sürüklenme izi: >2 m hareket veya >1 sn aralıkla seyreltilmiş konum kaydı
+  #trackGps(src, pkt, now) {
+    const first = src.gpsTrack.lat.length === 0;
+    const dLatM = (pkt.lat - src.lastTrackLat) * 110574;
+    const dLonM = (pkt.lon - src.lastTrackLon) * 111320;
+    if (!first && now - src.lastTrackAt < 1000 && Math.hypot(dLatM, dLonM) < 2) return;
+    src.lastTrackAt = now;
+    src.lastTrackLat = pkt.lat;
+    src.lastTrackLon = pkt.lon;
+    const g = src.gpsTrack;
+    g.lat.push(pkt.lat);
+    g.lon.push(pkt.lon);
+    if (g.lat.length > 20000) { g.lat.splice(0, 2000); g.lon.splice(0, 2000); }
+    src.gpsDeltas.push([pkt.lat, pkt.lon]);
   }
 
   #pushSeries(src, now, alt, vs) {
@@ -99,6 +122,29 @@ export class Hub {
     const out = {};
     for (const [name, src] of Object.entries(this.sources)) {
       if (src.deltas.length) { out[name] = src.deltas; src.deltas = []; }
+    }
+    return out;
+  }
+
+  drainGpsDeltas() {
+    const out = {};
+    for (const [name, src] of Object.entries(this.sources)) {
+      if (src.gpsDeltas.length) { out[name] = src.gpsDeltas; src.gpsDeltas = []; }
+    }
+    return out;
+  }
+
+  backfillGps(maxPoints = 3000) {
+    const out = {};
+    for (const [name, src] of Object.entries(this.sources)) {
+      const n = src.gpsTrack.lat.length;
+      const step = Math.max(1, Math.ceil(n / maxPoints));
+      const lat = [], lon = [];
+      for (let i = 0; i < n; i += step) {
+        lat.push(src.gpsTrack.lat[i]);
+        lon.push(src.gpsTrack.lon[i]);
+      }
+      out[name] = { lat, lon };
     }
     return out;
   }

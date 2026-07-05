@@ -1,12 +1,14 @@
 // Headless Chrome CDP probu: konsol mesajlarını/istisnaları döker + ekran görüntüsü alır.
 // Kullanım: önce Chrome'u --remote-debugging-port=9223 ile başlat, sonra:
-//   node scripts/cdp-probe.mjs [hedefUrl] [pngYolu] [bekleMs]
+//   node scripts/cdp-probe.mjs [hedefUrl] [pngYolu] [bekleMs] [önEvalJs]
+// önEvalJs verilirse ekran görüntüsünden önce sayfada çalıştırılır (örn. bir düğmeye tıklamak).
 import WebSocket from 'ws';
 import { writeFileSync } from 'node:fs';
 
 const targetUrl = process.argv[2] ?? 'http://localhost:8080';
 const pngPath = process.argv[3] ?? 'cdp-shot.png';
 const waitMs = Number(process.argv[4] ?? 7000);
+const preEval = process.argv[5] ?? null;
 const dbg = 'http://127.0.0.1:9223';
 
 const list = await (await fetch(`${dbg}/json`)).json();
@@ -43,6 +45,10 @@ await send('Log.enable');
 await send('Page.enable');
 await send('Page.navigate', { url: targetUrl });
 await new Promise((r) => setTimeout(r, waitMs));
+if (preEval) {
+  await send('Runtime.evaluate', { expression: preEval });
+  await new Promise((r) => setTimeout(r, 800));
+}
 const shot = await send('Page.captureScreenshot', { format: 'png' });
 writeFileSync(pngPath, Buffer.from(shot.data, 'base64'));
 console.log('screenshot:', pngPath);

@@ -15,6 +15,13 @@ const FILES = [
   ['node_modules/three/examples/jsm/utils/SkeletonUtils.js', 'public/vendor/three/addons/utils/SkeletonUtils.js'],
   ['node_modules/uplot/dist/uPlot.iife.min.js', 'public/vendor/uplot/uPlot.iife.min.js'],
   ['node_modules/uplot/dist/uPlot.min.css', 'public/vendor/uplot/uPlot.min.css'],
+  // Fontlar (latin + latin-ext: Türkçe karakterler latin-ext'te!)
+  ['node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2', 'public/vendor/fonts/inter-latin-wght-normal.woff2'],
+  ['node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2', 'public/vendor/fonts/inter-latin-ext-wght-normal.woff2'],
+  ['node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2', 'public/vendor/fonts/jetbrains-mono-latin-400-normal.woff2'],
+  ['node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-ext-400-normal.woff2', 'public/vendor/fonts/jetbrains-mono-latin-ext-400-normal.woff2'],
+  ['node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2', 'public/vendor/fonts/jetbrains-mono-latin-700-normal.woff2'],
+  ['node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-ext-700-normal.woff2', 'public/vendor/fonts/jetbrains-mono-latin-ext-700-normal.woff2'],
 ];
 
 for (const [src, dst] of FILES) {

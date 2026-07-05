@@ -18,13 +18,17 @@ function alertsHtml() {
   if (!store.errors.length) {
     return '<div class="empty">Aktif hata yok</div>';
   }
-  return store.errors.map((e) => `
+  return store.errors.map((e) => {
+    const ageS = e.since != null ? Math.max(0, Math.floor(store.now - e.since / 1000)) : null;
+    const age = ageS == null ? '' : ageS < 60 ? `${ageS} sn` : `${Math.floor(ageS / 60)} dk`;
+    return `
     <div class="alert ${e.severity}${e.acked ? ' acked' : ''}">
       <button class="btn small" data-code="${e.code}" data-src="${e.source}">ACK</button>
       <div class="head"><span class="code">${e.code}</span> ${e.title}
-        <span class="src">${e.source}</span></div>
+        <span class="src">${e.source}</span><span class="age">${age}</span></div>
       <div class="hint">${e.detail ?? e.hint}</div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
 
 export function render() {
