@@ -29,6 +29,9 @@ export function init() {
   card('maxAlt', 'MAKS. İRTİFA', { unit: 'm', tween: (v) => v.toFixed(0) });
   card('recovery', 'KURTARMA');
   card('phase', 'FAZ', { wide: true });
+  // sekmeler kaldırıldı: görev yükü özeti tek kompakt kartta
+  card('payload', 'GÖREV YÜKÜ', { wide: true });
+  C.payload.root.parentElement.classList.add('payload');
 }
 
 function setPlain(key, html, cls = '') {
@@ -61,4 +64,10 @@ export function render() {
   const rec = RECOVERY[t.recovery] ?? String(t.recovery);
   setPlain('recovery', `<span class="statdot${t.recovery >= 2 ? ' ok' : ''}"></span>${rec}`, t.recovery >= 2 ? 'ok' : '');
   setPlain('phase', st.phaseName ?? '—');
+
+  const p = store.sources.payload;
+  if (p?.tel) {
+    setPlain('payload',
+      `${p.tel.altitude.toFixed(0)}<small> m</small> · ${p.vs > 0 ? '+' : ''}${p.vs.toFixed(1)}<small> m/s</small> · ${p.phaseName}`);
+  }
 }

@@ -18,20 +18,6 @@ import * as serialPanel from './panels/serialPanel.js';
 // dirty olduğunda çizilen paneller (3D, grafikler ve driftMap ayrı ele alınır)
 const PANELS = [missionBar, telcards, gauges, clock, gps, health, alerts, toast, serialPanel];
 
-// ── kaynak sekmeleri ─────────────────────────────────────────
-const tabsEl = document.getElementById('src-tabs');
-function renderTabs() {
-  if (!store.cfg) return;
-  tabsEl.innerHTML = '';
-  for (const [name, label] of Object.entries(store.cfg.sources)) {
-    const b = document.createElement('button');
-    b.textContent = label;
-    b.className = name === store.sel ? 'sel' : '';
-    b.onclick = () => { store.setSel(name); renderTabs(); };
-    tabsEl.appendChild(b);
-  }
-}
-
 // ── üst bar ──────────────────────────────────────────────────
 const led = document.getElementById('ws-led');
 const badge = document.getElementById('mode-badge');
@@ -106,7 +92,6 @@ serialPanel.init();
 for (const p of PANELS) p.init?.();
 driftMap.init();
 
-let tabsDrawn = false;
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -117,7 +102,6 @@ function loop(now) {
 
   if (store.dirty) {
     store.dirty = false;
-    if (!tabsDrawn && store.cfg) { renderTabs(); tabsDrawn = true; }
     renderTopbar();
     for (const p of PANELS) p.render();
   }

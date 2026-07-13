@@ -1,10 +1,15 @@
-// uPlot grafikleri: degrade dolgu, eşik çizgileri (5500 ayrılma / 550 ana), apogee işareti,
-// canlı değer rozeti, crosshair. Veri: store ring'lerinin subarray görünümleri (kopya yok).
+// uPlot grafikleri: ROKET (cyan) ve GÖREV YÜKÜ (amber) AYNI eksende.
+// İki kaynağın örnek zamanları farklıdır → iki işaretçili birleşim (union) + null boşluk
+// (spanGaps çizgiyi sürdürür). Birleşim 200 ms'de bir yeniden kurulur (GC baskısı düşük).
+// Eşik çizgileri (5500 ayrılma / 550 ana), apogee işareti, canlı değer rozetleri, crosshair.
 
 import { store } from '../store.js';
 
-let uAlt, uVs, btn, badgeAlt, badgeVs;
+let uAlt, uVs, btn;
+let badgeAltR, badgeAltP, badgeVsR, badgeVsP;
 let winMode = '2m';
+let lastJoin = 0;
+let joined = null;
 
 const AXIS = {
   stroke: '#62738a',
@@ -14,7 +19,7 @@ const AXIS = {
 };
 
 function fmtX(u, vals) {
-  const t0 = store.selState()?.t0 ?? null;
+  const t0 = store.sources.rocket?.t0 ?? null;
   return vals.map((v) => {
     const t = t0 != null ? v - t0 : v;
     const sign = t < 0 ? '−' : '';
@@ -26,13 +31,12 @@ function fmtX(u, vals) {
 function gradFill(rgb) {
   return (u) => {
     const g = u.ctx.createLinearGradient(0, u.bbox.top, 0, u.bbox.top + u.bbox.height);
-    g.addColorStop(0, `rgba(${rgb},.26)`);
+    g.addColorStop(0, `rgba(${rgb},.22)`);
     g.addColorStop(1, `rgba(${rgb},0)`);
     return g;
   };
 }
 
-// Yatay eşik çizgileri + etiketleri (canvas piksel uzayında, draw hook)
 function hlines(lines) {
   return (u) => {
     const { ctx, bbox } = u;
@@ -54,9 +58,8 @@ function hlines(lines) {
   };
 }
 
-// Apogee (tepe) noktası işareti — store.maxPoint'ten
 function apogeeMark(u) {
-  const mp = store.maxPoint[store.sel];
+  const mp = store.maxPoint.rocket;
   if (!mp || mp.alt < 500) return;
   const { ctx, bbox } = u;
   const px = u.valToPos(mp.t, 'x', true);
@@ -73,7 +76,7 @@ function apogeeMark(u) {
   ctx.restore();
 }
 
-function mkChart(elId, { stroke, rgb, hooks = [] }) {
+function mkChart(elId, badgeId, { hooks = [] }) {
   const el = document.getElementById(elId);
   const u = new uPlot({
     width: el.clientWidth || 320,
@@ -83,56 +86,97 @@ function mkChart(elId, { stroke, rgb, hooks = [] }) {
       { ...AXIS, values: fmtX },
       { ...AXIS, size: 52 },
     ],
-    series: [{}, { stroke, width: 2, fill: gradFill(rgb), points: { show: false } }],
+    series: [
+      {},
+      { stroke: '#4dd2ff', width: 2, fill: gradFill('77,210,255'), points: { show: false }, spanGaps: true },
+      { stroke: '#ffb454', width: 2, points: { show: false }, spanGaps: true },
+    ],
     cursor: { show: true, points: { show: false }, drag: { x: false, y: false } },
     legend: { show: false },
     hooks: { draw: hooks },
-  }, [[], []], el);
+  }, [[], [], []], el);
   new ResizeObserver(() => {
     if (el.clientWidth > 0) u.setSize({ width: el.clientWidth, height: 150 });
   }).observe(el);
-  return u;
+  const badge = document.getElementById(badgeId);
+  badge.innerHTML = '<span class="b-r"></span><span class="b-p"></span>';
+  return { u, br: badge.querySelector('.b-r'), bp: badge.querySelector('.b-p') };
 }
 
 export function init() {
-  badgeAlt = document.getElementById('badge-alt');
-  badgeVs = document.getElementById('badge-vs');
-  uAlt = mkChart('chart-alt', {
-    stroke: '#ffb454', rgb: '255,180,84',
+  const alt = mkChart('chart-alt', 'badge-alt', {
     hooks: [hlines([
       { y: 5500, label: 'AYRILMA 5500', color: 'rgba(248,113,113,.55)' },
       { y: 550, label: 'ANA 550', color: 'rgba(248,113,113,.55)' },
     ]), apogeeMark],
   });
-  uVs = mkChart('chart-vs', {
-    stroke: '#4dd2ff', rgb: '77,210,255',
+  uAlt = alt.u; badgeAltR = alt.br; badgeAltP = alt.bp;
+
+  const vs = mkChart('chart-vs', 'badge-vs', {
     hooks: [hlines([{ y: 0, label: '', color: 'rgba(98,115,138,.4)' }])],
   });
+  uVs = vs.u; badgeVsR = vs.br; badgeVsP = vs.bp;
+
   btn = document.getElementById('btn-win');
   btn.onclick = () => {
     winMode = winMode === '2m' ? 'full' : '2m';
     btn.textContent = winMode === '2m' ? 'SON 2 DK' : 'TÜM UÇUŞ';
+    lastJoin = 0;
     store.seriesDirty = true;
   };
 }
 
+// İki kaynağın zaman eksenlerini birleştir (two-pointer union, eksik tarafa null)
+function joinSeries() {
+  const A = store.series.rocket?.view() ?? [[], [], []];
+  const B = store.series.payload?.view() ?? [[], [], []];
+  const [ta, alta, vsa] = A;
+  const [tb, altb, vsb] = B;
+  const n = ta.length, m = tb.length;
+  const x = [], aR = [], aP = [], vR = [], vP = [];
+  let i = 0, j = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && Math.abs(ta[i] - tb[j]) < 1e-9) {
+      x.push(ta[i]); aR.push(alta[i]); vR.push(vsa[i]); aP.push(altb[j]); vP.push(vsb[j]);
+      i++; j++;
+    } else if (j >= m || (i < n && ta[i] < tb[j])) {
+      x.push(ta[i]); aR.push(alta[i]); vR.push(vsa[i]); aP.push(null); vP.push(null);
+      i++;
+    } else {
+      x.push(tb[j]); aR.push(null); vR.push(null); aP.push(altb[j]); vP.push(vsb[j]);
+      j++;
+    }
+  }
+  return { x, aR, aP, vR, vP };
+}
+
+const setTxt = (el, s) => { if (el.textContent !== s) el.textContent = s; };
+const fmtAlt = (ser) => (ser && ser.n ? `${ser.view()[1][ser.n - 1].toFixed(1)} m` : '');
+const fmtVs = (ser) => {
+  if (!ser || !ser.n) return '';
+  const v = ser.view()[2][ser.n - 1];
+  return `${v > 0 ? '+' : ''}${v.toFixed(1)} m/s`;
+};
+
 export function render() {
   if (!uAlt.root.clientWidth) return; // panel gizli (sunum modu)
-  const ser = store.series[store.sel];
-  if (!ser || ser.n < 2) return;
-  const [t, alt, vs] = ser.view();
-  const n = t.length;
-  const tMax = t[n - 1];
-  const tMin = winMode === '2m' ? Math.max(t[0], tMax - 120) : t[0];
+  const now = performance.now();
+  if (now - lastJoin > 200 || !joined) {
+    lastJoin = now;
+    joined = joinSeries();
+  }
+  if (joined.x.length < 2) return;
 
-  uAlt.setData([t, alt], false);
+  const tMax = joined.x[joined.x.length - 1];
+  const tMin = winMode === '2m' ? Math.max(joined.x[0], tMax - 120) : joined.x[0];
+
+  uAlt.setData([joined.x, joined.aR, joined.aP], false);
   uAlt.setScale('x', { min: tMin, max: tMax });
-  uVs.setData([t, vs], false);
+  uVs.setData([joined.x, joined.vR, joined.vP], false);
   uVs.setScale('x', { min: tMin, max: tMax });
 
-  const la = alt[n - 1], lv = vs[n - 1];
-  const at = `${la.toFixed(1)} m`;
-  const vt = `${lv > 0 ? '+' : ''}${lv.toFixed(1)} m/s`;
-  if (badgeAlt.textContent !== at) badgeAlt.textContent = at;
-  if (badgeVs.textContent !== vt) badgeVs.textContent = vt;
+  setTxt(badgeAltR, fmtAlt(store.series.rocket));
+  setTxt(badgeAltP, fmtAlt(store.series.payload));
+  setTxt(badgeVsR, fmtVs(store.series.rocket));
+  setTxt(badgeVsP, fmtVs(store.series.payload));
 }
