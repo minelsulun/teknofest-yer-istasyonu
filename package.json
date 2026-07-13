@@ -14,10 +14,12 @@
     "stress": "node src/server.js --sim --rate 100 --faults garbage,dropbytes",
     "replay": "node src/server.js --replay",
     "test": "node --test",
-    "vendor": "node scripts/vendor.js"
+    "vendor": "node scripts/vendor.js",
+    "tiles": "node scripts/fetch-tiles.mjs"
   },
   "dependencies": {
     "express": "~5.2.0",
+    "leaflet": "^1.9.4",
     "serialport": "13.0.0",
     "three": "0.185.0",
     "uplot": "1.6.32",

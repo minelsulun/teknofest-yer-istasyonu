@@ -1,107 +1,101 @@
-// GPS sürüklenme izi: fırlatma noktası merkezli, metre ölçekli çevrimdışı harita.
-// Kurtarma ekibinin asıl sorusu "ne kadar uzakta, hangi yönde?" — mesafe + kerteriz altta.
-// Roket izi cyan, görev yükü amber; pusula halkası + otomatik ölçekli menzil halkaları.
+// Sürüklenme izi — GERÇEK HARİTA (Leaflet + OSM).
+// Karolar sunucudaki /tiles proxy'sinden gelir: yerel önbellek → yoksa OSM'den indirilip
+// kaydedilir (evde gezinti = otomatik önbellek). Sahada internetsiz: önbellek + vektörler.
+// Roket izi cyan, görev yükü amber; altta kurtarma ekibi için mesafe @ kerteriz.
+// TAKİP: harita son konumlara otomatik çerçevelenir; sürükleyince kapanır.
 
 import { store } from '../store.js';
 
 const COLORS = { rocket: '#4dd2ff', payload: '#ffb454' };
-let canvas, ctx, info, dpr = 1;
+let map, info, followBtn;
+let lines = {}, dots = {};
+let launchDot = null;
+let follow = true;
+let viewInit = false;
 
 export function init() {
-  canvas = document.getElementById('drift-canvas');
+  const el = document.getElementById('drift-map');
   info = document.getElementById('drift-info');
-  ctx = canvas.getContext('2d');
-  new ResizeObserver(resize).observe(canvas);
-  resize();
+  followBtn = document.getElementById('drift-follow');
+
+  map = L.map(el, { zoomControl: true, attributionControl: true });
+  map.attributionControl.setPrefix(false);
+  map.setView([38.6841, 33.1936], 13); // varsayılan; hello'daki launchSite ile güncellenir
+  L.tileLayer('/tiles/{z}/{x}/{y}.png', {
+    minZoom: 3, maxZoom: 17, attribution: '© OpenStreetMap',
+  }).addTo(map);
+
+  for (const [name, color] of Object.entries(COLORS)) {
+    lines[name] = L.polyline([], { color, weight: 3, opacity: 0.9 }).addTo(map);
+    dots[name] = L.circleMarker([0, 0], {
+      radius: 6, color: '#0a0f16', weight: 2, fillColor: color, fillOpacity: 0.95,
+      opacity: 0, // veri gelene dek görünmez
+    }).addTo(map);
+  }
+  launchDot = L.circleMarker([0, 0], {
+    radius: 5, color: '#0a0f16', weight: 2, fillColor: '#e6edf5', fillOpacity: 0.9, opacity: 0,
+  }).addTo(map).bindTooltip('Fırlatma', { direction: 'top' });
+
+  // kullanıcı müdahalesi otomatik takibi kapatır
+  map.on('dragstart', () => setFollow(false));
+  el.addEventListener('wheel', () => setFollow(false), { passive: true });
+  followBtn.onclick = () => setFollow(!follow);
+
+  new ResizeObserver(() => {
+    if (el.clientWidth > 0) map.invalidateSize();
+  }).observe(el);
 }
 
-function resize() {
-  dpr = Math.min(devicePixelRatio || 1, 2);
-  const w = canvas.clientWidth || 320;
-  const h = canvas.clientHeight || 210;
-  canvas.width = w * dpr;
-  canvas.height = h * dpr;
-  store.gpsDirty = true;
-}
-
-// Otomatik ölçek: en uzak nokta güzelce sığsın (50 m tabanlı 1-2-5 dizisi)
-function niceScale(maxDist) {
-  const targets = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
-  for (const t of targets) if (maxDist < t * 0.85) return t;
-  return targets[targets.length - 1];
+function setFollow(on) {
+  follow = on;
+  followBtn.classList.toggle('armed', on);
+  if (on) store.gpsDirty = true;
 }
 
 const fmtDist = (m) => (m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`);
 
 export function render() {
   if (!store.gpsDirty) return;
-  if (!canvas.width || !canvas.clientWidth) return; // panel gizli (sunum modu)
+  const el = map.getContainer();
+  if (!el.clientWidth) return; // panel gizli (sunum modu)
   store.gpsDirty = false;
 
-  const w = canvas.width, h = canvas.height;
-  const cx = w / 2, cy = h / 2;
-  ctx.clearRect(0, 0, w, h);
-
-  let maxDist = 60;
-  for (const tr of Object.values(store.gpsTrack)) {
-    if (tr?.last) maxDist = Math.max(maxDist, tr.last.distM);
-    for (const [x, y] of tr?.pts ?? []) maxDist = Math.max(maxDist, Math.hypot(x, y));
+  // ilk görünüm: config'teki fırlatma sahası
+  if (!viewInit && store.cfg?.launchSite) {
+    viewInit = true;
+    map.setView([store.cfg.launchSite.lat, store.cfg.launchSite.lon], 13);
   }
-  const range = niceScale(maxDist);           // dış halkanın temsil ettiği mesafe
-  const rOut = Math.min(cx, cy) - 14 * dpr;   // dış halka yarıçapı (px)
-  const s = rOut / range;                     // m → px
-  const X = (x) => cx + x * s;
-  const Y = (y) => cy - y * s;                // kuzey yukarı
 
-  // menzil halkaları + pusula
-  ctx.lineWidth = dpr;
-  ctx.strokeStyle = 'rgba(40,54,72,.9)';
-  ctx.fillStyle = 'rgba(98,115,138,.9)';
-  ctx.font = `${9.5 * dpr}px JBMono, monospace`;
-  ctx.textAlign = 'center';
-  for (const f of [0.5, 1]) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, rOut * f, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillText(fmtDist(range * f), cx, cy - rOut * f - 3 * dpr);
-  }
-  ctx.strokeStyle = 'rgba(40,54,72,.5)';
-  ctx.beginPath();
-  ctx.moveTo(cx - rOut, cy); ctx.lineTo(cx + rOut, cy);
-  ctx.moveTo(cx, cy - rOut); ctx.lineTo(cx, cy + rOut);
-  ctx.stroke();
-  ctx.fillStyle = 'rgba(159,178,196,1)';
-  ctx.fillText('K', cx, cy - rOut + 11 * dpr);
-
-  // fırlatma noktası
-  ctx.fillStyle = '#e6edf5';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 2.5 * dpr, 0, Math.PI * 2);
-  ctx.fill();
-
-  // izler + son konum okları
+  const boundPts = [];
   const infoParts = [];
-  for (const [name, tr] of Object.entries(store.gpsTrack)) {
-    if (!tr || tr.pts.length < 1) continue;
-    const color = COLORS[name] ?? '#9fb2c4';
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.6 * dpr;
-    ctx.globalAlpha = 0.85;
-    ctx.beginPath();
-    tr.pts.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))));
-    ctx.stroke();
-    ctx.globalAlpha = 1;
 
-    const L = tr.last;
-    if (L) {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(X(L.x), Y(L.y), 3.5 * dpr, 0, Math.PI * 2);
-      ctx.fill();
+  const rocketFirst = store.gpsTrack.rocket?.ll?.[0];
+  if (rocketFirst) {
+    launchDot.setLatLng(rocketFirst);
+    launchDot.setStyle({ opacity: 1 });
+    boundPts.push(rocketFirst);
+  }
+
+  for (const [name, color] of Object.entries(COLORS)) {
+    const tr = store.gpsTrack[name];
+    if (!tr || !tr.ll.length) continue;
+    lines[name].setLatLngs(tr.ll);
+    const last = tr.ll[tr.ll.length - 1];
+    dots[name].setLatLng(last);
+    dots[name].setStyle({ opacity: 1 });
+    boundPts.push(last);
+    if (tr.last) {
       const lbl = store.sources[name]?.label ?? name;
-      infoParts.push(`<span><b class="${name}">${lbl}</b> ${fmtDist(L.distM)} @ ${Math.round(L.bearingDeg)}°</span>`);
+      infoParts.push(
+        `<span><b style="color:${color}">${lbl}</b> ${fmtDist(tr.last.distM)} @ ${Math.round(tr.last.bearingDeg)}°</span>`,
+      );
     }
   }
+
+  if (follow && boundPts.length) {
+    map.fitBounds(L.latLngBounds(boundPts).pad(0.25), { animate: false, maxZoom: 15 });
+  }
+
   const html = infoParts.join('') || '<span>GPS izi bekleniyor…</span>';
   if (info.innerHTML !== html) info.innerHTML = html;
 }

@@ -141,14 +141,14 @@ button.btn.armed { border-color: var(--green); color: var(--green); }
 #grid {
   display: grid; height: calc(100vh - 54px);
   grid-template-columns: 300px 1fr 360px;
-  grid-template-rows: 1fr 195px;
+  grid-template-rows: 1fr 148px;
   grid-template-areas: "left center right" "bottom bottom bottom";
   gap: 8px; padding: 8px;
 }
 #left { grid-area: left; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
 #center { grid-area: center; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 #right { grid-area: right; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
-#bottom { grid-area: bottom; display: grid; grid-template-columns: 340px 1fr; gap: 8px; min-height: 0; }
+#bottom { grid-area: bottom; display: grid; grid-template-columns: 340px minmax(0, 800px) 1fr; gap: 8px; min-height: 0; }
 
 .panel {
   background: var(--panel); border: 1px solid var(--border);
@@ -259,7 +259,7 @@ button.btn.armed { border-color: var(--green); color: var(--green); }
 }
 .chart-badge .b-r { color: var(--cyan); }
 .chart-badge .b-p { color: var(--amber); margin-left: 10px; }
-#badge-vs { right: 92px; } /* SON 2 DK düğmesiyle çakışmasın */
+#badge-vs { top: 4px; right: 8px; } /* başlık ve SON 2 DK ile çakışmasın: grafik içinde */
 .chip {
   display: inline-block; font-size: 9px; font-weight: 800; letter-spacing: .08em;
   padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: 1px;
@@ -278,18 +278,26 @@ button.btn.armed { border-color: var(--green); color: var(--green); }
 .gps-row .fx.ok { color: var(--green); font-weight: 800; }
 .gps-row .fx.bad { color: var(--red); font-weight: 800; }
 
-#gps-body .coords { font-size: 18px; font-weight: 700; letter-spacing: .01em; }
-#gps-body .meta { display: flex; gap: 12px; margin-top: 6px; color: var(--dim); font-size: 12px; flex-wrap: wrap; }
-#gps-body .fix { font-weight: 800; }
-#gps-body .fix.ok { color: var(--green); }
-#gps-body .fix.ok::before {
-  content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
-  background: var(--green); margin-right: 5px; vertical-align: 1px;
-  animation: ledpulse 2s infinite;
-}
-#gps-body .fix.bad { color: var(--red); }
+.gpsbox { padding-top: 8px; padding-bottom: 8px; }
+#gps-rocket-panel h3 { color: var(--cyan); }
+#gps-payload-panel h3 { color: var(--amber); }
 
-#drift-canvas { width: 100%; height: 210px; display: block; border-radius: var(--r-s); }
+/* Gerçek harita (Leaflet + OSM) — koyu tema filtresi karo katmanına uygulanır */
+#drift-map {
+  height: 240px; border-radius: var(--r-s); overflow: hidden;
+  background: #0a0f16; outline: 1px solid var(--border-soft);
+}
+#drift-map .leaflet-tile-pane {
+  /* koyu tema uyumu; beyaz zeminler (ör. Tuz Gölü!) tam siyaha düşmesin diye ılımlı */
+  filter: invert(.85) hue-rotate(180deg) grayscale(.2) brightness(1.02) contrast(.9);
+}
+#drift-map .leaflet-control-attribution {
+  background: rgba(10,15,22,.75); color: var(--dim); font-size: 9px;
+}
+#drift-map .leaflet-control-attribution a { color: var(--dim); }
+#drift-map .leaflet-bar a {
+  background: var(--panel-solid); color: var(--fg-2); border-color: var(--border);
+}
 #drift-info { display: flex; gap: 14px; margin-top: 6px; font-size: 11.5px; color: var(--fg-2); font-family: var(--font-num); }
 #drift-info b.rocket { color: var(--cyan); } #drift-info b.payload { color: var(--amber); }
 

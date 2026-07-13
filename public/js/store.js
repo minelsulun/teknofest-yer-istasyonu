@@ -54,10 +54,11 @@ export const store = {
     if (!mp || alt > mp.alt) this.maxPoint[name] = { t, alt };
   },
   // lat/lon → fırlatma noktası merkezli metre düzlemi (eşit-dikdörtgen yaklaşımı)
+  // ll: ham [lat,lon] geçmişi — gerçek harita (Leaflet) izi buradan çizilir
   addGps(name, lat, lon) {
     let tr = this.gpsTrack[name];
     if (!tr) {
-      tr = this.gpsTrack[name] = { origin: { lat, lon }, pts: [], last: null };
+      tr = this.gpsTrack[name] = { origin: { lat, lon }, pts: [], ll: [], last: null };
     }
     const { origin } = tr;
     const x = (lon - origin.lon) * 111320 * Math.cos(origin.lat * Math.PI / 180);
@@ -65,7 +66,8 @@ export const store = {
     const prev = tr.pts[tr.pts.length - 1];
     if (!prev || Math.hypot(x - prev[0], y - prev[1]) > 1.5) {
       tr.pts.push([x, y]);
-      if (tr.pts.length > 8000) tr.pts.splice(0, 1000);
+      tr.ll.push([lat, lon]);
+      if (tr.pts.length > 8000) { tr.pts.splice(0, 1000); tr.ll.splice(0, 1000); }
     }
     const distM = Math.hypot(x, y);
     const bearingDeg = (Math.atan2(x, y) * 180 / Math.PI + 360) % 360; // 0=K, 90=D

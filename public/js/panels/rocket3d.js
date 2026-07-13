@@ -49,7 +49,7 @@ export function init() {
   scene.fog = new THREE.Fog(SKY_GROUND.clone(), 30, 110);
 
   camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
-  camera.position.set(11, 5, 15);
+  camera.position.set(14.5, 6.5, 19.5); // roket görseli daha küçük dursun (kullanıcı tercihi)
 
   controls = new OrbitControls(camera, canvas);
   controls.target.set(0, 1.5, 0);

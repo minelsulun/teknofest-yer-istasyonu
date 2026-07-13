@@ -1,41 +1,37 @@
-// GPS paneli: iki kaynak tek panelde (sekmeler kaldırıldı) — kurtarma ekibi
-// hangi aracın koordinatına bakacağını satır renginden anlar.
+// GPS panelleri: roket ve görev yükü AYRI kutularda (kullanıcı yerleşim tercihi).
 
 import { store } from '../store.js';
 
 const ROWS = [
-  ['rocket', 'ROKET', 'r'],
-  ['payload', 'G.YÜKÜ', 'p'],
+  ['rocket', 'gps-rocket'],
+  ['payload', 'gps-payload'],
 ];
-let body;
 
 export function init() {
-  body = document.getElementById('gps-body');
-  body.innerHTML = ROWS.map(([src, label, cls]) => `
-    <div class="gps-row" id="gps-${src}">
-      <span class="who ${cls}">${label}</span>
-      <span class="coords">— , —</span>
-      <button class="btn small" data-src="${src}" title="Koordinatı kopyala">⧉</button>
-      <span class="fx bad">FIX YOK</span>
-      <span class="meta2"></span>
-    </div>`).join('');
-  for (const b of body.querySelectorAll('button[data-src]')) {
-    b.onclick = () => {
-      const g = store.sources[b.dataset.src]?.gps;
+  for (const [src, elId] of ROWS) {
+    const el = document.getElementById(elId);
+    el.innerHTML = `
+      <div class="gps-row">
+        <span class="coords">— , —</span>
+        <button class="btn small" data-src="${src}" title="Koordinatı kopyala">⧉</button>
+      </div>
+      <div class="gps-row"><span class="fx bad">FIX YOK</span><span class="meta2"></span></div>`;
+    el.querySelector('button').onclick = () => {
+      const g = store.sources[src]?.gps;
       if (g) navigator.clipboard?.writeText(`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}`).catch(() => {});
     };
   }
 }
 
 export function render() {
-  for (const [src] of ROWS) {
+  for (const [src, elId] of ROWS) {
     const st = store.sources[src];
     const g = st?.gps;
     if (!g) continue;
-    const row = document.getElementById(`gps-${src}`);
-    const coords = row.querySelector('.coords');
-    const fx = row.querySelector('.fx');
-    const meta = row.querySelector('.meta2');
+    const el = document.getElementById(elId);
+    const coords = el.querySelector('.coords');
+    const fx = el.querySelector('.fx');
+    const meta = el.querySelector('.meta2');
 
     const ctext = `${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}`;
     if (coords.textContent !== ctext) coords.textContent = ctext;

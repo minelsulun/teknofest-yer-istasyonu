@@ -29,6 +29,7 @@ export class Broadcaster {
         bauds: this.cfg.serial.bauds,
         defaultBaud: this.cfg.serial.defaultBaud,
         mission: this.cfg.mission ?? null,
+        launchSite: this.cfg.sim.launchSite,
       },
       sources_state: this.hub.snapshot(),
       series: this.hub.backfill(),

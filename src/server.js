@@ -5,7 +5,8 @@
 
 import express from 'express';
 import { createServer } from 'node:http';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { CONFIG, ROOT } from './config.js';
 import { Hub } from './state/hub.js';
@@ -90,6 +91,33 @@ const app = express();
 app.use(express.json());
 app.use(express.static(join(ROOT, 'public')));
 app.use('/assets', express.static(join(ROOT, 'assets')));
+
+// OSM karo önbellek proxy'si: önce yerel tiles/, yoksa (internet varsa) OSM'den indirip
+// KAYDEDER — evde haritada gezinilen her bölge otomatik önbelleğe girer, sahada
+// internetsiz çalışır. Toplu ön-indirme: npm run tiles
+app.get('/tiles/:z/:x/:file', async (req, res) => {
+  const z = Number(req.params.z);
+  const x = Number(req.params.x);
+  const y = Number((req.params.file ?? '').replace(/\.png$/, ''));
+  if (![z, x, y].every(Number.isInteger) || z < 3 || z > 17 || x < 0 || y < 0) {
+    return res.status(400).end();
+  }
+  const file = join(ROOT, 'tiles', String(z), String(x), `${y}.png`);
+  res.set('Cache-Control', 'public, max-age=86400');
+  if (existsSync(file)) return res.sendFile(file);
+  try {
+    const r = await fetch(`https://tile.openstreetmap.org/${z}/${x}/${y}.png`, {
+      headers: { 'User-Agent': 'teknofest-yer-istasyonu/1.0 (ogrenci-roket-yarismasi; cevrimdisi onbellek)' },
+    });
+    if (!r.ok) return res.status(404).end();
+    const buf = Buffer.from(await r.arrayBuffer());
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, buf);
+    res.type('png').send(buf);
+  } catch {
+    res.status(404).end(); // çevrimdışı ve önbellekte yok — harita vektörleri yine çizilir
+  }
+});
 
 app.get('/api/ports', async (_req, res) => {
   try {

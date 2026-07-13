@@ -7,6 +7,7 @@ Roket ve görev yükünden LoRa ile gelen **binary** telemetriyi COM porttan oku
 1. **Node 24 LTS** kur (https://nodejs.org — LTS). Node 25 desteklenmez (EOL). `nvm` varsa: `nvm install 24 && nvm use`.
 2. `npm install` — serialport'un platforma özel prebuilt'i indirilir; **yarışma laptopunda da internetliyken bir kez çalıştırılmalı**.
 3. Frontend kütüphaneleri `public/vendor/` altında commit'lidir; internet gerekmez. (Sürüm yükseltince: `npm run vendor` + commit.)
+4. **Harita karoları**: `npm run tiles` — fırlatma bölgesinin OSM karolarını `tiles/` altına indirir (~8 dk); sahada gerçek harita internetsiz çalışır. Farklı bölge: `npm run tiles -- <lat> <lon> <yarıçapKm>`. Ayrıca panel açıkken internetle gezilen her bölge otomatik önbelleğe girer.
 
 ## Çalıştırma
 
