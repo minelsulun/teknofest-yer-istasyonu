@@ -78,12 +78,24 @@ const val = (id) => document.getElementById(id).value;
 
 async function loadPorts() {
   try {
-    const { ports } = await apiGet('/api/ports');
+    const { ports, open } = await apiGet('/api/ports');
     const sel = document.getElementById('sp-port');
     sel.innerHTML = ports.length
       ? ports.map((p) => `<option value="${p.path}">${p.path}${p.manufacturer ? ` (${p.manufacturer})` : ''}</option>`).join('')
       : '<option value="">— port yok —</option>';
+    maybeHighlight(open);
   } catch { /* sunucu yoksa sessiz */ }
+}
+
+// Seri moddayız ama hiç port bağlı değil → paneli görünür kıl ve dikkat çek (bir kez)
+let highlighted = false;
+function maybeHighlight(open) {
+  if (highlighted || store.mode !== 'serial' || Object.keys(open ?? {}).length > 0) return;
+  highlighted = true;
+  const panel = document.getElementById('serial-panel');
+  panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  panel.classList.add('attention');
+  setTimeout(() => panel.classList.remove('attention'), 3600);
 }
 
 async function pollHealth() {
@@ -91,6 +103,7 @@ async function pollHealth() {
     const h = await apiGet('/api/health');
     store.mode = h.mode;
     store.dirty = true;
+    if (!highlighted && store.mode === 'serial') loadPorts(); // mod netleşince vurgu şansı
   } catch { store.mode = null; }
 }
 

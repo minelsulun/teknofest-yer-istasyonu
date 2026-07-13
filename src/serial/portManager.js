@@ -22,7 +22,8 @@ export class PortManager {
   async list() {
     const ports = await (await ensureSerialPort()).list();
     return ports.map((p) => ({
-      path: p.path,
+      // macOS: tty.* açılışta carrier-detect bekleyip BLOKLANABİLİR — cu.* karşılığı güvenli
+      path: process.platform === 'darwin' ? p.path.replace(/^\/dev\/tty\./, '/dev/cu.') : p.path,
       manufacturer: p.manufacturer ?? '',
       serialNumber: p.serialNumber ?? '',
     }));

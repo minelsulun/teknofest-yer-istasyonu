@@ -16,7 +16,7 @@ import * as driftMap from './panels/driftMap.js';
 import * as serialPanel from './panels/serialPanel.js';
 
 // dirty olduğunda çizilen paneller (3D, grafikler ve driftMap ayrı ele alınır)
-const PANELS = [missionBar, telcards, gauges, clock, gps, health, alerts, toast];
+const PANELS = [missionBar, telcards, gauges, clock, gps, health, alerts, toast, serialPanel];
 
 // ── kaynak sekmeleri ─────────────────────────────────────────
 const tabsEl = document.getElementById('src-tabs');
