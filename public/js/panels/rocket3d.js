@@ -1,8 +1,10 @@
-// 3D roket: canlı pitch/roll/yaw (quaternion slerp) + HAFİF efektler:
-//   irtifayla log-ölçekli yükselme + solan yörünge izi, atmosfer degradesi + yıldızlar,
-//   irtifayla küçülen yer gölgesi, faza göre gökyüzü rengi. Partikül/bloom YOK (karar).
-// FX düğmesi zayıf makinede efektleri tek tuşla kapatır.
-// assets/rocket.glb konursa prosedürel modelin yerine otomatik yüklenir.
+// 3D sahne: ROKET ve GÖREV YÜKÜ AYNI sahnede.
+//   Ayrılmaya kadar görev yükü roketin içindedir (gizli); ayrılma anında roketin
+//   konumunda belirir ve GERÇEK GPS verisinden hesaplanan göreli konumla uzaklaşır
+//   (GPS yoksa sabit sürüklenme yedeği). Her aracın kendi tutumu, paraşütü, izi,
+//   gölgesi ve etiketi vardır; kamera ikisinin ortasını yumuşakça takip eder.
+// Hafif efektler: atmosfer + yıldızlar + izler + gölgeler (FX düğmesiyle kapanır).
+// assets/rocket.glb konursa prosedürel roket modelinin yerine otomatik yüklenir.
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -13,24 +15,26 @@ const d2r = Math.PI / 180;
 const Y = new THREE.Vector3(0, 1, 0);
 const Z = new THREE.Vector3(0, 0, 1);
 const MAX_ALT = 6844;
-const RISE_MAX = 6; // tam irtifada sahnedeki yükselme (birim)
+const RISE_MAX = 6;
 const TRAIL_N = 300;
+const GRID_Y = -5.2;
 
 const SKY_GROUND = new THREE.Color(0x0c1118);
 const SKY_SPACE = new THREE.Color(0x04060b);
+const TRAIL_HEAD = { rocket: new THREE.Color(0x4dd2ff), payload: new THREE.Color(0xffb454) };
 
 let renderer, scene, camera, controls;
-let rocket, flame, drogue, main;
-let atmo, stars, shadow, trail, trailPos, trailCol, trailLen = 0;
+let atmo, stars, flame;
 let fxOn = true;
-let riseY = 0;
-const targetQ = new THREE.Quaternion();
-const qYaw = new THREE.Quaternion();
-const qTilt = new THREE.Quaternion();
-const qRoll = new THREE.Quaternion();
-const skyColor = new THREE.Color();
 let flagEl, fxBtn;
-let lastTrailPush = 0;
+const skyColor = new THREE.Color();
+const qTmpYaw = new THREE.Quaternion();
+const qTmpTilt = new THREE.Quaternion();
+const qTmpRoll = new THREE.Quaternion();
+const targetQ = new THREE.Quaternion();
+
+// name → {group, riseY, trail, shadow, label, sepOff:{x,z}}
+const vehicles = {};
 
 export function init() {
   const wrap = document.getElementById('three-wrap');
@@ -59,17 +63,27 @@ export function init() {
   scene.add(sun);
 
   const grid = new THREE.GridHelper(60, 30, 0x2a3644, 0x18212c);
-  grid.position.y = -5.2;
+  grid.position.y = GRID_Y;
   scene.add(grid);
 
-  rocket = buildProceduralRocket();
-  scene.add(rocket);
+  buildSky();
+
+  // ROKET aracı
+  const rocketGroup = buildProceduralRocket();
+  vehicles.rocket = mkVehicle('rocket', rocketGroup, {
+    labelText: 'ROKET', labelColor: '#4dd2ff',
+    chutes: { drogue: canopy(1.1, 0xd64545), main: canopy(2.3, 0xff8c42) },
+    topOffset: 7.2,
+  });
   tryLoadGltf();
 
-  ({ drogue, main } = buildChutes());
-  scene.add(drogue, main);
-
-  buildEffects();
+  // GÖREV YÜKÜ aracı — ayrılana dek gizli
+  vehicles.payload = mkVehicle('payload', buildPayloadModel(), {
+    labelText: 'G.YÜKÜ', labelColor: '#ffb454',
+    chutes: { single: canopy(1.4, 0xffb454) },
+    topOffset: 2.6,
+  });
+  vehicles.payload.group.visible = false;
 
   fxBtn = document.getElementById('btn-fx');
   fxBtn.onclick = () => setFx(!fxOn);
@@ -90,9 +104,82 @@ export function init() {
   resize();
 }
 
-// ── efektler ─────────────────────────────────────────────────
-function buildEffects() {
-  // atmosfer: içten görünen dev küre, y'ye göre dikey degrade
+// ── araç iskeleti: model + iz + gölge + etiket + paraşütler ──
+function mkVehicle(name, group, { labelText, labelColor, chutes, topOffset }) {
+  scene.add(group);
+
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(1.3, 24),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = GRID_Y + 0.02;
+  scene.add(shadow);
+
+  const label = makeLabel(labelText, labelColor);
+  label.visible = false;
+  scene.add(label);
+
+  for (const c of Object.values(chutes)) { c.visible = false; scene.add(c); }
+
+  const trail = mkTrail();
+  scene.add(trail.line);
+
+  return { name, group, shadow, label, chutes, trail, topOffset, riseY: 0, sepOff: { x: 0, z: 0 }, lastTrailPush: 0 };
+}
+
+function mkTrail() {
+  const pos = new Float32Array(TRAIL_N * 3);
+  const col = new Float32Array(TRAIL_N * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setDrawRange(0, 0);
+  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({
+    vertexColors: true, transparent: true, opacity: 0.8,
+  }));
+  line.frustumCulled = false;
+  return { pos, col, line, len: 0 };
+}
+
+function pushTrail(veh, x, y, z) {
+  const tr = veh.trail;
+  if (tr.len === TRAIL_N) {
+    tr.pos.copyWithin(0, 3);
+    tr.len--;
+  }
+  tr.pos[tr.len * 3] = x; tr.pos[tr.len * 3 + 1] = y; tr.pos[tr.len * 3 + 2] = z;
+  tr.len++;
+  const head = TRAIL_HEAD[veh.name];
+  const c = new THREE.Color();
+  for (let i = 0; i < tr.len; i++) {
+    c.lerpColors(SKY_GROUND, head, tr.len < 2 ? 1 : i / (tr.len - 1));
+    tr.col[i * 3] = c.r; tr.col[i * 3 + 1] = c.g; tr.col[i * 3 + 2] = c.b;
+  }
+  tr.line.geometry.attributes.position.needsUpdate = true;
+  tr.line.geometry.attributes.color.needsUpdate = true;
+  tr.line.geometry.setDrawRange(0, tr.len);
+}
+
+function makeLabel(text, cssColor) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  g.font = '700 30px JBMono, ui-monospace, monospace';
+  g.fillStyle = cssColor;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, 128, 34);
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.9, depthTest: false,
+  }));
+  spr.scale.set(3.2, 0.8, 1);
+  spr.renderOrder = 10;
+  return spr;
+}
+
+// ── gökyüzü efektleri ────────────────────────────────────────
+function buildSky() {
   const sphereGeo = new THREE.SphereGeometry(160, 24, 16);
   const pos = sphereGeo.attributes.position;
   const cols = new Float32Array(pos.count * 3);
@@ -110,12 +197,11 @@ function buildEffects() {
   }));
   scene.add(atmo);
 
-  // yıldızlar: üst yarımkürede ucuz Points — irtifa arttıkça belirginleşir
   const starN = 1500;
   const sp = new Float32Array(starN * 3);
   for (let i = 0; i < starN; i++) {
     const az = Math.random() * Math.PI * 2;
-    const el = Math.asin(Math.random() * 0.92 + 0.08); // ufkun üstü
+    const el = Math.asin(Math.random() * 0.92 + 0.08);
     const r = 150;
     sp[i * 3] = r * Math.cos(el) * Math.cos(az);
     sp[i * 3 + 1] = r * Math.sin(el);
@@ -127,67 +213,26 @@ function buildEffects() {
     color: 0xcfe1f2, size: 0.55, sizeAttenuation: true, transparent: true, opacity: 0.15, fog: false,
   }));
   scene.add(stars);
-
-  // yer gölgesi: irtifa arttıkça küçülüp solan blob
-  shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(1.3, 24),
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 }),
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = -5.18;
-  scene.add(shadow);
-
-  // yörünge izi: önceden ayrılmış Line, uca doğru cyan'dan zemine solan renkler
-  trailPos = new Float32Array(TRAIL_N * 3);
-  trailCol = new Float32Array(TRAIL_N * 3);
-  const tg = new THREE.BufferGeometry();
-  tg.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
-  tg.setAttribute('color', new THREE.BufferAttribute(trailCol, 3));
-  tg.setDrawRange(0, 0);
-  trail = new THREE.Line(tg, new THREE.LineBasicMaterial({
-    vertexColors: true, transparent: true, opacity: 0.8,
-  }));
-  trail.frustumCulled = false;
-  scene.add(trail);
 }
 
 function setFx(on) {
   fxOn = on;
-  atmo.visible = stars.visible = shadow.visible = trail.visible = on;
+  atmo.visible = stars.visible = on;
+  for (const v of Object.values(vehicles)) {
+    v.trail.line.visible = on;
+    v.shadow.visible = on;
+  }
   fxBtn.textContent = on ? 'FX AÇIK' : 'FX KAPALI';
 }
 
-function pushTrailPoint(x, y, z) {
-  if (trailLen === TRAIL_N) {
-    trailPos.copyWithin(0, 3);
-    trailLen--;
-  }
-  trailPos[trailLen * 3] = x;
-  trailPos[trailLen * 3 + 1] = y;
-  trailPos[trailLen * 3 + 2] = z;
-  trailLen++;
-  // renkler: eski uç zemine karışır, yeni uç cyan
-  const head = new THREE.Color(0x4dd2ff);
-  const tail = SKY_GROUND;
-  const c = new THREE.Color();
-  for (let i = 0; i < trailLen; i++) {
-    c.lerpColors(tail, head, trailLen < 2 ? 1 : i / (trailLen - 1));
-    trailCol[i * 3] = c.r; trailCol[i * 3 + 1] = c.g; trailCol[i * 3 + 2] = c.b;
-  }
-  trail.geometry.attributes.position.needsUpdate = true;
-  trail.geometry.attributes.color.needsUpdate = true;
-  trail.geometry.setDrawRange(0, trailLen);
-}
-
-// ── model ────────────────────────────────────────────────────
+// ── modeller ─────────────────────────────────────────────────
 function buildProceduralRocket() {
   const g = new THREE.Group();
   const bodyMat = new THREE.MeshStandardMaterial({ color: 0xdde3ea, metalness: 0.55, roughness: 0.35 });
   const redMat = new THREE.MeshStandardMaterial({ color: 0xd64545, metalness: 0.4, roughness: 0.45 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x39424e, metalness: 0.7, roughness: 0.4 });
 
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 8, 32), bodyMat);
-  g.add(body);
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 8, 32), bodyMat));
   const nose = new THREE.Mesh(new THREE.ConeGeometry(0.5, 2.2, 32), redMat);
   nose.position.y = 5.1;
   g.add(nose);
@@ -227,6 +272,29 @@ function buildProceduralRocket() {
   return g;
 }
 
+// Görev yükü: kompakt kapsül — amber şerit + yarımküre başlık + anten
+function buildPayloadModel() {
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x4a5462, metalness: 0.6, roughness: 0.4 });
+  const amberMat = new THREE.MeshStandardMaterial({ color: 0xffb454, metalness: 0.35, roughness: 0.5 });
+
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.3, 24), bodyMat);
+  g.add(body);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.425, 0.425, 0.28, 24), amberMat);
+  band.position.y = -0.15;
+  g.add(band);
+  const cap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.42, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), amberMat);
+  cap.position.y = 0.65;
+  g.add(cap);
+  const antenna = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.02, 0.02, 0.6, 8),
+    new THREE.MeshBasicMaterial({ color: 0x9fb2c4 }));
+  antenna.position.y = 1.3;
+  g.add(antenna);
+  return g;
+}
+
 function canopy(radius, color) {
   const grp = new THREE.Group();
   const dome = new THREE.Mesh(
@@ -245,14 +313,6 @@ function canopy(radius, color) {
   return grp;
 }
 
-function buildChutes() {
-  const drogueG = canopy(1.1, 0xd64545);
-  drogueG.visible = false;
-  const mainG = canopy(2.3, 0xff8c42);
-  mainG.visible = false;
-  return { drogue: drogueG, main: mainG };
-}
-
 function tryLoadGltf() {
   new GLTFLoader().load('/assets/rocket.glb', (gltf) => {
     const model = gltf.scene;
@@ -266,72 +326,142 @@ function tryLoadGltf() {
     const g = new THREE.Group();
     g.add(model);
     if (flame) g.add(flame);
-    g.position.copy(rocket.position);
-    scene.remove(rocket);
-    rocket = g;
-    scene.add(rocket);
+    const old = vehicles.rocket.group;
+    g.position.copy(old.position);
+    g.quaternion.copy(old.quaternion);
+    scene.remove(old);
+    vehicles.rocket.group = g;
+    scene.add(g);
   }, undefined, () => { /* model yok → prosedürel kalır */ });
+}
+
+// ── durum yardımcıları ───────────────────────────────────────
+function isSeparated(rSt, pSt) {
+  return (rSt?.tel?.recovery ?? 0) >= 2
+    || (pSt?.tel?.recovery ?? 0) >= 2
+    || rSt?.bits?.separation === true
+    || pSt?.bits?.separation === true
+    || (pSt?.phase ?? 0) >= 3;
+}
+
+const riseOf = (alt) => RISE_MAX * Math.log1p(Math.max(0, alt)) / Math.log1p(MAX_ALT);
+
+// Gerçek GPS'ten görev yükünün rokete göre sahne ofseti (yön gerçek, büyüklük sıkıştırılmış)
+function gpsSepOffset() {
+  const r = store.gpsTrack.rocket?.last;
+  const p = store.gpsTrack.payload?.last;
+  if (!r || !p) return null;
+  const dx = p.x - r.x;         // doğu (m)
+  const dn = p.y - r.y;         // kuzey (m)
+  const dist = Math.hypot(dx, dn);
+  if (dist < 2) return { x: 0, z: 0 };
+  const mag = 6.5 * (1 - Math.exp(-dist / 250));
+  return { x: (dx / dist) * mag, z: (-dn / dist) * mag }; // kuzey = -z
+}
+
+function applyAttitude(veh, tel, dt) {
+  const tiltRad = (90 - tel.pitch) * d2r;
+  qTmpYaw.setFromAxisAngle(Y, -tel.yaw * d2r);
+  qTmpTilt.setFromAxisAngle(Z, tiltRad);
+  qTmpRoll.setFromAxisAngle(Y, tel.roll * d2r);
+  targetQ.copy(qTmpYaw).multiply(qTmpTilt).multiply(qTmpRoll);
+  veh.group.quaternion.slerp(targetQ, 1 - Math.exp(-6 * dt));
+}
+
+function updateCommon(veh, st, dt, x, z) {
+  const alt = Math.max(0, st.tel.altitude);
+  const riseTarget = riseOf(alt);
+  veh.riseY += (riseTarget - veh.riseY) * Math.min(1, dt * 4);
+  veh.group.position.set(x, veh.riseY, z);
+  applyAttitude(veh, st.tel, dt);
+
+  // iz (~8 Hz)
+  if (fxOn) {
+    const now = performance.now();
+    if (now - veh.lastTrailPush > 120) {
+      veh.lastTrailPush = now;
+      pushTrail(veh, x, veh.riseY, z);
+    }
+  }
+
+  // gölge
+  const altFrac = Math.min(1, alt / 7000);
+  veh.shadow.position.x = x;
+  veh.shadow.position.z = z;
+  veh.shadow.scale.setScalar(Math.max(0.12, 1 - altFrac * 0.85));
+  veh.shadow.material.opacity = 0.35 * (1 - altFrac * 0.8);
+  return altFrac;
 }
 
 // ── kare döngüsü ─────────────────────────────────────────────
 export function render(dt) {
   if (!renderer) return;
-  const st = store.selState();
-  const tel = st?.tel;
+  const rSt = store.sources.rocket ?? null;
+  const pSt = store.sources.payload ?? null;
 
-  if (tel) {
-    // tutum: pitch = ufuktan elevasyon → dikeyden tilt = 90 − pitch
-    const tiltRad = (90 - tel.pitch) * d2r;
-    qYaw.setFromAxisAngle(Y, -tel.yaw * d2r);
-    qTilt.setFromAxisAngle(Z, tiltRad);
-    qRoll.setFromAxisAngle(Y, tel.roll * d2r);
-    targetQ.copy(qYaw).multiply(qTilt).multiply(qRoll);
-    rocket.quaternion.slerp(targetQ, 1 - Math.exp(-6 * dt));
-
-    // irtifayla log-ölçekli yükselme (kamera hedefi yumuşakça takip eder)
-    const alt = Math.max(0, tel.altitude);
-    const riseTarget = RISE_MAX * Math.log1p(alt) / Math.log1p(MAX_ALT);
-    riseY += (riseTarget - riseY) * Math.min(1, dt * 4);
-    rocket.position.y = riseY;
-    controls.target.lerp(new THREE.Vector3(0, riseY * 0.75 + 1.2, 0), Math.min(1, dt * 3));
-
-    // yörünge izi (~8 Hz örnekleme, FX açıkken)
-    if (fxOn) {
-      const now = performance.now();
-      if (now - lastTrailPush > 120) {
-        lastTrailPush = now;
-        pushTrailPoint(rocket.position.x, rocket.position.y, rocket.position.z);
-      }
-    }
-
-    // gökyüzü/fog: yerden uzaya
-    const altFrac = Math.min(1, alt / 7000);
-    skyColor.lerpColors(SKY_GROUND, SKY_SPACE, altFrac);
-    scene.background.copy(skyColor);
-    scene.fog.color.copy(skyColor);
-    if (stars) stars.material.opacity = 0.15 + altFrac * 0.75;
-    if (shadow) {
-      shadow.scale.setScalar(Math.max(0.12, 1 - altFrac * 0.85));
-      shadow.material.opacity = 0.35 * (1 - altFrac * 0.8);
-    }
-
-    // itki alevi + titremesi
-    const boosting = st.phase === 1;
-    flame.visible = boosting;
-    if (boosting) flame.scale.set(1, 0.85 + Math.random() * 0.35, 1);
-
-    // paraşütler rokete eşlik eder
-    const rec = tel.recovery;
-    drogue.visible = rec === 2 || rec === 4;
-    main.visible = rec === 3 || rec === 4;
-    drogue.position.set(0, riseY + 7.4, 0);
-    main.position.set(0, riseY + 8.6, 0);
-    const flag = rec === 4 ? 'ANA + SÜRÜKLENME AÇIK' : rec === 3 ? 'ANA PARAŞÜT AÇIK' : rec === 2 ? 'SÜRÜKLENME AÇIK' : null;
-    flagEl.classList.toggle('hidden', !flag);
-    if (flag && flagEl.textContent !== flag) flagEl.textContent = flag;
-  } else {
-    rocket.rotation.y += dt * 0.25; // veri yokken vitrin dönüşü
+  if (!rSt?.tel) {
+    vehicles.rocket.group.rotation.y += dt * 0.25; // veri yokken vitrin dönüşü
+    controls.update();
+    renderer.render(scene, camera);
+    return;
   }
+
+  const separated = isSeparated(rSt, pSt);
+  const R = vehicles.rocket;
+  const P = vehicles.payload;
+
+  // ROKET (her zaman merkezde)
+  const rAltFrac = updateCommon(R, rSt, dt, 0, 0);
+  const rRec = rSt.tel.recovery;
+  R.chutes.drogue.visible = rRec === 2 || rRec === 4;
+  R.chutes.main.visible = rRec === 3 || rRec === 4;
+  R.chutes.drogue.position.set(0, R.riseY + 7.4, 0);
+  R.chutes.main.position.set(0, R.riseY + 8.6, 0);
+  const boosting = rSt.phase === 1;
+  flame.visible = boosting;
+  if (boosting) flame.scale.set(1, 0.85 + Math.random() * 0.35, 1);
+  R.label.visible = separated;
+  R.label.position.set(0, R.riseY + R.topOffset, 0);
+
+  // GÖREV YÜKÜ — ayrılınca görünür, GPS yönünde uzaklaşır
+  let pAltFrac = 0;
+  const pVisible = separated && !!pSt?.tel;
+  P.group.visible = pVisible;
+  P.label.visible = pVisible;
+  P.chutes.single.visible = pVisible && (pSt.tel.recovery >= 2);
+  if (pVisible) {
+    const target = gpsSepOffset() ?? { x: 3.2, z: 0.9 }; // GPS yoksa sabit sürüklenme
+    P.sepOff.x += (target.x - P.sepOff.x) * Math.min(1, dt * 1.5);
+    P.sepOff.z += (target.z - P.sepOff.z) * Math.min(1, dt * 1.5);
+    pAltFrac = updateCommon(P, pSt, dt, P.sepOff.x, P.sepOff.z);
+    P.chutes.single.position.set(P.sepOff.x, P.riseY + 3.4, P.sepOff.z);
+    P.label.position.set(P.sepOff.x, P.riseY + P.topOffset, P.sepOff.z);
+  } else {
+    P.trail.line.geometry.setDrawRange(0, 0);
+    P.trail.len = 0;
+    P.sepOff.x = P.sepOff.z = 0;
+    P.shadow.material.opacity = 0;
+  }
+
+  // kamera hedefi: tek araçta roket, ayrılınca ikisinin ortası
+  const midX = pVisible ? P.sepOff.x / 2 : 0;
+  const midY = pVisible ? (R.riseY + P.riseY) / 2 + 1 : R.riseY * 0.75 + 1.2;
+  const midZ = pVisible ? P.sepOff.z / 2 : 0;
+  controls.target.lerp(new THREE.Vector3(midX, midY, midZ), Math.min(1, dt * 3));
+
+  // gökyüzü: iki aracın yükseğine göre
+  const altFrac = Math.max(rAltFrac, pAltFrac);
+  skyColor.lerpColors(SKY_GROUND, SKY_SPACE, altFrac);
+  scene.background.copy(skyColor);
+  scene.fog.color.copy(skyColor);
+  stars.material.opacity = 0.15 + altFrac * 0.75;
+
+  // kurtarma rozeti (seçili kaynak)
+  const selTel = store.selState()?.tel;
+  const rec = selTel?.recovery ?? 0;
+  const flag = rec === 4 ? 'ANA + SÜRÜKLENME AÇIK' : rec === 3 ? 'ANA PARAŞÜT AÇIK' : rec === 2 ? 'SÜRÜKLENME AÇIK' : null;
+  flagEl.classList.toggle('hidden', !flag);
+  if (flag && flagEl.textContent !== flag) flagEl.textContent = flag;
 
   controls.update();
   renderer.render(scene, camera);

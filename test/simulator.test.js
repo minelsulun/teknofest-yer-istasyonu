@@ -83,6 +83,19 @@ test('GPS: fırlatma dinamiğinde fix kaybı, sonrasında sağlıklı fix', () =
   assert.ok(Math.abs(cruise.lat - CONFIG.sim.launchSite.lat) < 0.1, 'konum fırlatma sahası civarında');
 });
 
+test('görev yükü GPS: ayrılmadan önce roketle AYNI konum, ayrıldıktan sonra ayrışır', () => {
+  const nearT = (arr, tt) => arr.reduce((a, b) => (Math.abs(b.t - tt) < Math.abs(a.t - tt) ? b : a));
+  const distM = (a, b) => Math.hypot(
+    (a.lat - b.lat) * 110574,
+    (a.lon - b.lon) * 111320 * Math.cos(a.lat * Math.PI / 180),
+  );
+  const G = gps('payload'), R = gps('rocket');
+  const pre = distM(nearT(G, 50), nearT(R, 50));   // SEP_T ~75 s'ten önce
+  const post = distM(nearT(G, 200), nearT(R, 200)); // ayrılmadan sonra
+  assert.ok(pre < 30, `bağlıyken mesafe ${pre.toFixed(1)} m olmamalı`);
+  assert.ok(post > 100, `ayrıldıktan sonra ayrışmalı (mesafe ${post.toFixed(1)} m)`);
+});
+
 test('arıza enjeksiyonu: garbage+dropbytes ile bile paketlerin büyük kısmı kurtarılır', () => {
   const f = runFullFlight(['garbage', 'dropbytes']);
   const clean = tel('rocket').length;

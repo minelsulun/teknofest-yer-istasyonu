@@ -127,17 +127,23 @@ export class Simulator {
     const boostDrop = t >= 1.5 && t < 12;                     // fırlatma dinamiğinde fix kaybı (gerçekçi)
     const faultDrop = this.faults.has('gpsdrop') && rocket && t >= 150 && t < 160;
 
-    // Yatay sürüklenme entegrasyonu (kaba ama tutarlı)
-    const alt = rocket ? rocketAlt(t) : payloadAlt(t);
-    if (t > 0 && alt > 1) {
-      const hv = t < EVENTS.apogeeT
-        ? 3 + 42 * Math.max(0, t / EVENTS.apogeeT) ** 1.5     // tırmanışta artan yatay hız
-        : 6 + 3 * Math.sin(t * 0.2);                          // inişte rüzgâr
-      g.speedMs = hv;
-      g.lat += (hv * dt * Math.cos(g.az)) / 111320;
-      g.lon += (hv * dt * Math.sin(g.az)) / (111320 * Math.cos(g.lat * d2r));
+    if (!rocket && t <= SEP_T) {
+      // Ayrılmadan önce görev yükü ROKETE BAĞLI: konumu roketinkiyle aynıdır.
+      const r = this.gps.rocket;
+      g.lat = r.lat; g.lon = r.lon; g.speedMs = r.speedMs;
     } else {
-      g.speedMs = 0;
+      // Yatay sürüklenme entegrasyonu (kaba ama tutarlı)
+      const alt = rocket ? rocketAlt(t) : payloadAlt(t);
+      if (t > 0 && alt > 1) {
+        const hv = t < EVENTS.apogeeT
+          ? 3 + 42 * Math.max(0, t / EVENTS.apogeeT) ** 1.5   // tırmanışta artan yatay hız
+          : 6 + 3 * Math.sin(t * 0.2);                        // inişte rüzgâr
+        g.speedMs = hv;
+        g.lat += (hv * dt * Math.cos(g.az)) / 111320;
+        g.lon += (hv * dt * Math.sin(g.az)) / (111320 * Math.cos(g.lat * d2r));
+      } else {
+        g.speedMs = 0;
+      }
     }
 
     if (boostDrop || faultDrop) {
