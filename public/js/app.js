@@ -4,19 +4,18 @@ import { apiPost } from './api.js';
 import { arm, disarm, isArmed } from './lib/alarm.js';
 import * as rocket3d from './panels/rocket3d.js';
 import * as missionBar from './panels/missionBar.js';
-import * as telcards from './panels/telcards.js';
-import * as gauges from './panels/gauges.js';
+import * as dataPanels from './panels/dataPanels.js';
 import * as charts from './panels/charts.js';
 import * as clock from './panels/clock.js';
-import * as gps from './panels/gps.js';
 import * as health from './panels/health.js';
 import * as alerts from './panels/alerts.js';
 import * as toast from './panels/toast.js';
-import * as driftMap from './panels/driftMap.js';
+import * as gpsMaps from './panels/gpsMaps.js';
 import * as serialPanel from './panels/serialPanel.js';
+import * as serialMonitor from './panels/serialMonitor.js';
 
-// dirty olduğunda çizilen paneller (3D, grafikler ve driftMap ayrı ele alınır)
-const PANELS = [missionBar, telcards, gauges, clock, gps, health, alerts, toast, serialPanel];
+// dirty olduğunda çizilen paneller (3D, grafikler ve gpsMaps ayrı bayraklarla ele alınır)
+const PANELS = [missionBar, dataPanels, clock, health, alerts, toast, serialPanel, serialMonitor];
 
 // ── üst bar ──────────────────────────────────────────────────
 const led = document.getElementById('ws-led');
@@ -90,7 +89,19 @@ rocket3d.init();
 charts.init();
 serialPanel.init();
 for (const p of PANELS) p.init?.();
-driftMap.init();
+gpsMaps.init();
+
+// Duvar saati (üst bar sağ) — yerel saat, canlı
+const wallEl = document.getElementById('wall-clock');
+function tickWall() {
+  if (!wallEl) return;
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  const off = -d.getTimezoneOffset() / 60;
+  wallEl.textContent = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())} UTC${off >= 0 ? '+' : ''}${off}`;
+}
+tickWall();
+setInterval(tickWall, 1000);
 
 let last = performance.now();
 function loop(now) {
@@ -98,7 +109,7 @@ function loop(now) {
   last = now;
 
   rocket3d.render(dt);   // her karede: slerp + orbit denetimi akıcılık ister
-  driftMap.render();     // kendi gpsDirty bayrağıyla erken döner — ucuz
+  gpsMaps.render();      // kendi gpsDirty bayrağıyla erken döner — ucuz
 
   if (store.dirty) {
     store.dirty = false;

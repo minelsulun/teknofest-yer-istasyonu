@@ -66,6 +66,7 @@ export class CdcHexParser {
         this.stats.lastViolation = bad;
         continue;
       }
+      pkt._rawHex = buf.toString('hex'); // SERİPORT monitörü için ham byte
       this.stats.packets++;
       out.push(pkt);
     }

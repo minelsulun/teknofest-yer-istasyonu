@@ -43,9 +43,11 @@ export const store = {
   launchOrigin: null, // { lat, lon, source: 'device'|'manual'|'config'|'gps' }
   events: [],
   errors: [],
+  serialLog: [],     // SERİPORT monitörü: son çözülmüş paket satırları {src,id,line,hex,at}
   dirty: true,       // panel yeniden çizimi gerekli
   seriesDirty: true, // grafik yeniden çizimi gerekli
   eventsDirty: true,
+  serialDirty: true, // SERİPORT monitörü yeniden çizimi
   gpsDirty: true,    // sürüklenme izi yeniden çizimi
 
   ensureSeries(name) {
@@ -109,6 +111,11 @@ export const store = {
     const bearingDeg = (Math.atan2(x, y) * 180 / Math.PI + 360) % 360; // 0=K, 90=D
     tr.last = { lat, lon, x, y, distM, bearingDeg };
     this.gpsDirty = true;
+  },
+  pushSerial(entry) {
+    this.serialLog.push(entry);
+    if (this.serialLog.length > 200) this.serialLog.splice(0, this.serialLog.length - 200);
+    this.serialDirty = true;
   },
   setSel(name) {
     this.sel = name;

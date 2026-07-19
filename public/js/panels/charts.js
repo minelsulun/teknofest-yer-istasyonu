@@ -12,9 +12,9 @@ let lastJoin = 0;
 let joined = null;
 
 const AXIS = {
-  stroke: '#62738a',
-  grid: { stroke: '#1a2330', width: 1 },
-  ticks: { stroke: '#1a2330' },
+  stroke: '#6c777d',
+  grid: { stroke: 'rgba(255,255,255,.06)', width: 1 },
+  ticks: { stroke: 'rgba(255,255,255,.06)' },
   font: '10.5px JBMono, monospace',
 };
 
@@ -66,7 +66,7 @@ function apogeeMark(u) {
   const py = u.valToPos(mp.alt, 'y', true);
   if (px < bbox.left || px > bbox.left + bbox.width || py < bbox.top) return;
   ctx.save();
-  ctx.fillStyle = '#ffd08a';
+  ctx.fillStyle = '#c39a5c';
   ctx.beginPath();
   ctx.arc(px, py, 3.5 * devicePixelRatio, 0, Math.PI * 2);
   ctx.fill();
@@ -80,7 +80,7 @@ function mkChart(elId, badgeId, { hooks = [] }) {
   const el = document.getElementById(elId);
   const u = new uPlot({
     width: el.clientWidth || 320,
-    height: 150,
+    height: el.clientHeight || 150,
     scales: { x: { time: false } },
     axes: [
       { ...AXIS, values: fmtX },
@@ -88,15 +88,15 @@ function mkChart(elId, badgeId, { hooks = [] }) {
     ],
     series: [
       {},
-      { stroke: '#4dd2ff', width: 2, fill: gradFill('77,210,255'), points: { show: false }, spanGaps: true },
-      { stroke: '#ffb454', width: 2, points: { show: false }, spanGaps: true },
+      { stroke: '#5f9aa1', width: 2, fill: gradFill('95,154,161'), points: { show: false }, spanGaps: true },
+      { stroke: '#c39a5c', width: 2, points: { show: false }, spanGaps: true },
     ],
     cursor: { show: true, points: { show: false }, drag: { x: false, y: false } },
     legend: { show: false },
     hooks: { draw: hooks },
   }, [[], [], []], el);
   new ResizeObserver(() => {
-    if (el.clientWidth > 0) u.setSize({ width: el.clientWidth, height: 150 });
+    if (el.clientWidth > 0) u.setSize({ width: el.clientWidth, height: el.clientHeight || 150 });
   }).observe(el);
   const badge = document.getElementById(badgeId);
   badge.innerHTML = '<span class="b-r"></span><span class="b-p"></span>';
@@ -106,14 +106,14 @@ function mkChart(elId, badgeId, { hooks = [] }) {
 export function init() {
   const alt = mkChart('chart-alt', 'badge-alt', {
     hooks: [hlines([
-      { y: 5500, label: 'AYRILMA 5500', color: 'rgba(248,113,113,.55)' },
-      { y: 550, label: 'ANA 550', color: 'rgba(248,113,113,.55)' },
+      { y: 5500, label: 'AYRILMA 5500', color: 'rgba(168,90,82,.6)' },
+      { y: 550, label: 'ANA 550', color: 'rgba(168,90,82,.6)' },
     ]), apogeeMark],
   });
   uAlt = alt.u; badgeAltR = alt.br; badgeAltP = alt.bp;
 
   const vs = mkChart('chart-vs', 'badge-vs', {
-    hooks: [hlines([{ y: 0, label: '', color: 'rgba(98,115,138,.4)' }])],
+    hooks: [hlines([{ y: 0, label: '', color: 'rgba(108,119,125,.4)' }])],
   });
   uVs = vs.u; badgeVsR = vs.br; badgeVsP = vs.bp;
 

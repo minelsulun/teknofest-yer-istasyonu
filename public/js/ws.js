@@ -53,6 +53,7 @@ export function connectWS() {
       if (store.events.length > MAX_EVENTS) store.events.splice(0, store.events.length - MAX_EVENTS);
       store.eventsDirty = true;
     }
+    if (m.pktLog?.length) for (const e of m.pktLog) store.pushSerial(e);
     store.dirty = true;
   };
 

@@ -43,6 +43,7 @@ export class Broadcaster {
     const deltas = this.hub.drainDeltas();
     const gpsDeltas = this.hub.drainGpsDeltas();
     const events = this.hub.drainEvents();
+    const pktLog = this.hub.drainPktLog();
     if (this.wss.clients.size === 0) return; // seri tam geçmişte duruyor; delta kaybı sorun değil
     const base = {
       type: 'frame',
@@ -51,7 +52,7 @@ export class Broadcaster {
       events,
       errors: this.engine.active(),
     };
-    const full = JSON.stringify({ ...base, deltas, gpsDeltas });
+    const full = JSON.stringify({ ...base, deltas, gpsDeltas, pktLog });
     const lite = JSON.stringify(base); // tampon şişmiş istemciye deltasız anlık durum
     for (const ws of this.wss.clients) {
       if (ws.readyState !== ws.OPEN) continue;

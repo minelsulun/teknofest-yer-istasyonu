@@ -80,6 +80,7 @@ export class Framer {
         this.#skip1(bad);
         continue;
       }
+      pkt._rawHex = this.buf.subarray(0, defn.length).toString('hex'); // SERİPORT monitörü için ham byte
       out.push(pkt);
       this.stats.packets++;
       this.buf = this.buf.subarray(defn.length);

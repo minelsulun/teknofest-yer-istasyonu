@@ -5,9 +5,8 @@
 <title>TEKNOFEST Yer İstasyonu</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<link rel="preload" href="/vendor/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/vendor/fonts/inter-latin-ext-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/vendor/fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/vendor/fonts/jetbrains-mono-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/vendor/uplot/uPlot.min.css">
 <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="/css/main.css">
@@ -23,75 +22,139 @@
 </script>
 </head>
 <body>
+<!-- ═══════════════ ÜST BAR ═══════════════ -->
 <header id="topbar">
-  <div class="brand">TEKNOFEST<span>YER İSTASYONU</span></div>
-  <div id="mission-badge" class="badge mission hidden"></div>
-  <div id="mode-badge" class="badge">BAĞLANIYOR</div>
-  <div id="ws-led" class="led" title="Sunucu bağlantısı"></div>
-  <div class="spacer"></div>
-  <div id="clock">T− --:--.-</div>
-  <div class="spacer"></div>
-  <button id="btn-audio" class="btn" title="CRIT hatalarda sesli alarm (tarayıcı jesti gerekir)">🔇 SES</button>
-  <button id="btn-present" class="btn" title="Jüri/seyirci ekranı (P)">SUNUM</button>
-  <button id="btn-t0" class="btn warn" title="Fırlatma anını manuel işaretle">T0 İŞARETLE</button>
-  <button id="btn-fs" class="btn" title="Tam ekran (F)">TAM EKRAN</button>
+  <div class="tb-box tb-left">
+    <span class="corner tl cy"></span>
+    <div class="brand">TEKNOFEST<span>YER İSTASYONU</span></div>
+    <div class="tb-badges">
+      <div id="mission-badge" class="badge mission hidden"></div>
+      <div class="statuswrap"><span id="ws-led" class="led" title="Sunucu bağlantısı"></span><span id="mode-badge" class="badge">BAĞLANIYOR</span></div>
+    </div>
+  </div>
+
+  <div class="tb-box tb-mid">
+    <span class="tb-lbl left">GÖREV ZAMANI</span>
+    <span class="tp-plus">T</span>
+    <div id="clock">T− --:--.-</div>
+    <span class="tb-lbl right" id="wall-clock">--:--:-- UTC+3</span>
+  </div>
+
+  <div class="tb-box tb-right">
+    <button id="btn-audio" class="btn" title="CRIT hatalarda sesli alarm (tarayıcı jesti gerekir)">🔇 SES</button>
+    <button id="btn-present" class="btn" title="Jüri/seyirci ekranı (P)">SUNUM</button>
+    <button id="btn-t0" class="btn warn" title="Fırlatma anını manuel işaretle">T0 İŞARETLE</button>
+    <button id="btn-fs" class="btn" title="Tam ekran (F)">TAM EKRAN</button>
+  </div>
 </header>
 
+<!-- ═══════════════ IZGARA ═══════════════ -->
 <main id="grid">
+
+  <!-- ══ SOL SÜTUN ══ -->
   <section id="left">
-    <div id="tel-cards" class="cards"></div>
-    <div class="gaugewrap">
-      <canvas id="g-speed" width="150" height="150"></canvas>
-      <canvas id="g-alt" width="150" height="150"></canvas>
+    <div class="fpanel" id="panel-rocket">
+      <div class="ph"><span class="dot cy"></span><h4>ROKETE AİT VERİ</h4><span class="ln"></span><span class="idx">01</span></div>
+      <div class="pbody" id="data-rocket"></div>
+    </div>
+
+    <div class="fpanel" id="panel-payload">
+      <div class="ph"><span class="dot cy"></span><h4>GÖREV YÜKÜNE AİT VERİ</h4><span class="ln"></span><span class="idx">02</span></div>
+      <div class="pbody" id="data-payload"></div>
+    </div>
+
+    <div class="fpanel err" id="panel-errors">
+      <div class="ph"><span class="dot rd blink"></span><h4>HATALAR / UYARILAR</h4><span class="ln"></span><span class="idx">03</span></div>
+      <div class="pbody">
+        <div id="alerts"></div>
+        <div id="eventlog" title="Olay günlüğü — imleç üstündeyken kaydırma durur"></div>
+      </div>
     </div>
   </section>
 
+  <!-- ══ ORTA SÜTUN ══ -->
   <section id="center">
-    <div id="three-wrap">
-      <canvas id="three-canvas"></canvas>
-      <div id="three-overlay" class="hidden">3D bağlam kayboldu — sayfayı yenileyin</div>
-      <div id="recovery-flag" class="hidden"></div>
-      <button id="btn-fx" class="btn small" title="3D efektleri aç/kapa (zayıf makinede kapat)">FX AÇIK</button>
-    </div>
-    <div id="mission-bar"></div>
-  </section>
-
-  <section id="right">
-    <div class="panel">
-      <h3>İRTİFA <small>m</small>
-        <span class="chip r">ROKET</span><span class="chip p">G.YÜKÜ</span></h3>
-      <div id="chart-alt" class="chart"><div class="chart-badge" id="badge-alt"></div></div>
-    </div>
-    <div class="panel">
-      <h3>DİKEY HIZ <small>m/s (baro türevi)</small>
-        <button id="btn-win" class="btn small right">SON 2 DK</button></h3>
-      <div id="chart-vs" class="chart"><div class="chart-badge" id="badge-vs"></div></div>
-    </div>
-    <div class="panel gpsbox" id="gps-rocket-panel"><h3>ROKET GPS</h3><div class="gps-body" id="gps-rocket"></div></div>
-    <div class="panel gpsbox" id="gps-payload-panel"><h3>GÖREV YÜKÜ GPS</h3><div class="gps-body" id="gps-payload"></div></div>
-    <div class="panel" id="drift-panel">
-      <h3>SÜRÜKLENME İZİ <small>gerçek harita</small>
-        <button id="drift-follow" class="btn small right armed">TAKİP</button></h3>
-      <div id="drift-origin" class="drift-origin">
-        <label title="Mesafe ve kerteriz bu noktaya göre hesaplanır">Başlangıç</label>
+    <div id="gps-row">
+      <div id="gps-origin">
+        <span class="go-lbl" title="Mesafe ve kerteriz bu noktaya göre hesaplanır">FIRLATMA NOKTASI</span>
         <input id="do-lat" type="number" step="any" placeholder="enlem" inputmode="decimal">
         <input id="do-lon" type="number" step="any" placeholder="boylam" inputmode="decimal">
         <button id="do-apply" class="btn small" title="Manuel konumu uygula">UYGULA</button>
         <button id="do-geo" class="btn small" title="Tarayıcı / cihaz konumunu al">CİHAZ</button>
         <span id="do-src"></span>
+        <span class="go-spacer"></span>
+        <button id="drift-follow" class="btn small armed" title="Haritalar son konuma otomatik çerçevelensin">TAKİP</button>
       </div>
-      <div id="drift-map"></div>
-      <div id="drift-info"></div>
+      <div id="gps-maps">
+        <div class="fpanel media" id="mp-rocket">
+          <span class="corner tl cy"></span>
+          <div class="ov-top"><span class="dot cy"></span>ROKET GPS GÖRÜNTÜSÜ</div>
+          <div class="lmap" id="map-rocket"></div>
+          <div class="ov-bot"><span class="coords" id="rk-coords">— , —</span>
+            <button class="btn small icon" id="rk-copy" title="Koordinatı kopyala">⧉</button></div>
+        </div>
+        <div class="fpanel media" id="mp-payload">
+          <span class="corner tl cy"></span>
+          <div class="ov-top"><span class="dot am"></span>GÖREV YÜKÜ GPS GÖRÜNTÜSÜ</div>
+          <div class="lmap" id="map-payload"></div>
+          <div class="ov-bot"><span class="coords" id="pl-coords">— , —</span>
+            <button class="btn small icon" id="pl-copy" title="Koordinatı kopyala">⧉</button></div>
+        </div>
+      </div>
     </div>
-    <div class="panel" id="serial-panel"><h3>BAĞLANTI — COM PORT SEÇİMİ</h3><div id="serial-body"></div></div>
-    <div class="panel" id="health-panel"><h3>PAKET SAĞLIĞI</h3><div id="health-body"></div></div>
+
+    <div class="fpanel media" id="three-wrap">
+      <span class="corner tl cy"></span><span class="corner tr cy"></span>
+      <span class="corner bl cy"></span><span class="corner br cy"></span>
+      <div class="ov-top"><span class="dot cy"></span>ROKET 3D GÖRÜNTÜSÜ</div>
+      <div class="ov-top right" id="three-info">CANLI RENDER</div>
+      <canvas id="three-canvas"></canvas>
+      <div id="three-overlay" class="hidden">3D bağlam kayboldu — sayfayı yenileyin</div>
+      <div id="recovery-flag" class="hidden"></div>
+      <button id="btn-fx" class="btn small" title="3D efektleri aç/kapa (zayıf makinede kapat)">FX AÇIK</button>
+    </div>
+
+    <div class="fpanel timeline" id="mission-bar"></div>
+
+    <div class="fpanel" id="serial-monitor-panel">
+      <div class="ph">
+        <span class="dot gr blinkslow"></span><h4>SERİPORT</h4><span class="ln"></span>
+        <span class="ph-meta" id="sm-meta"></span>
+      </div>
+      <div class="sm-health" id="health-body"></div>
+      <div class="pbody mono" id="serial-monitor"></div>
+    </div>
   </section>
 
-  <section id="bottom">
-    <div id="alerts"></div>
-    <div id="eventlog" title="Olay günlüğü — imleç üstündeyken kaydırma durur"></div>
+  <!-- ══ SAĞ SÜTUN ══ -->
+  <section id="right">
+    <div class="fpanel amberframe" id="serial-panel">
+      <div class="ph"><span class="dot am"></span><h4>COMPORT</h4><span class="ph-sub">— PORT SEÇİMİ</span><span class="ln am"></span></div>
+      <div class="pbody" id="serial-body"></div>
+    </div>
+
+    <div class="fpanel" id="panel-chart-alt">
+      <div class="ph"><span class="dot cy"></span><h4>İRTİFA · TEPE</h4><span class="ln"></span>
+        <span class="chip r">ROKET</span><span class="chip p">G.YÜKÜ</span></div>
+      <div id="chart-alt" class="chart"><div class="chart-badge" id="badge-alt"></div></div>
+    </div>
+
+    <div class="fpanel" id="panel-chart-vs">
+      <div class="ph"><span class="dot cy"></span><h4>DİKEY HIZ</h4><span class="ph-sub">m/s (baro türevi)</span><span class="ln"></span>
+        <button id="btn-win" class="btn small">SON 2 DK</button></div>
+      <div id="chart-vs" class="chart"><div class="chart-badge" id="badge-vs"></div></div>
+    </div>
+
+    <div class="fpanel reserve" id="reserve-panel">
+      <div class="ph"><span class="dot t3"></span><h4>GEREKLİ VERİLER İÇİN ALAN</h4><span class="ln"></span></div>
+      <div class="pbody reserve-body"><span>VERİ ALANI · BOŞ</span></div>
+    </div>
   </section>
 </main>
+
+<!-- CRT overlay katmanları -->
+<div id="scanlines"></div>
+<div id="edge-glow"></div>
 
 <div id="toasts"></div>
 <script type="module" src="/js/app.js"></script>

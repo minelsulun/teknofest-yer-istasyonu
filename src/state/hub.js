@@ -18,6 +18,7 @@ export class Hub {
     this.sources = {};
     this.events = [];        // son olaylar (hello backfill)
     this.eventQueue = [];    // bir sonraki frame ile gidecekler
+    this.pktLogQueue = [];   // SERİPORT monitörü: bir sonraki frame ile gidecek {src,id,line,hex,at}
     this.printCounter = 0;
     for (const [name, sc] of Object.entries(config.sources)) {
       this.sources[name] = {
@@ -73,6 +74,12 @@ export class Hub {
         if (pkt.gpsFix > 0) this.#trackGps(src, pkt, now);
       }
       this.logger?.telemetry(sourceName, pkt, now);
+      // SERİPORT monitörü: her paket için tek satır + ham hex (frame ile UI'a gider)
+      this.pktLogQueue.push({
+        src: sourceName, id: pkt._id,
+        line: formatPacketLine(src.label, pkt), hex: pkt._rawHex ?? '', at: now,
+      });
+      if (this.pktLogQueue.length > 120) this.pktLogQueue.shift();
       // Terminal basımı (format: src/log/formatter.js — tek yer)
       const every = this.cfg.log.printEveryNth || 1;
       if (++this.printCounter % every === 0) console.log(formatPacketLine(src.label, pkt));
@@ -152,6 +159,12 @@ export class Hub {
   drainEvents() {
     const out = this.eventQueue;
     this.eventQueue = [];
+    return out;
+  }
+
+  drainPktLog() {
+    const out = this.pktLogQueue;
+    this.pktLogQueue = [];
     return out;
   }
 
