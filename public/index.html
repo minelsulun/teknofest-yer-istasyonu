@@ -72,6 +72,14 @@
     <div class="panel" id="drift-panel">
       <h3>SÜRÜKLENME İZİ <small>gerçek harita</small>
         <button id="drift-follow" class="btn small right armed">TAKİP</button></h3>
+      <div id="drift-origin" class="drift-origin">
+        <label title="Mesafe ve kerteriz bu noktaya göre hesaplanır">Başlangıç</label>
+        <input id="do-lat" type="number" step="any" placeholder="enlem" inputmode="decimal">
+        <input id="do-lon" type="number" step="any" placeholder="boylam" inputmode="decimal">
+        <button id="do-apply" class="btn small" title="Manuel konumu uygula">UYGULA</button>
+        <button id="do-geo" class="btn small" title="Tarayıcı / cihaz konumunu al">CİHAZ</button>
+        <span id="do-src"></span>
+      </div>
       <div id="drift-map"></div>
       <div id="drift-info"></div>
     </div>

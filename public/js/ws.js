@@ -15,6 +15,10 @@ export function connectWS() {
       store.now = m.now;
       store.events = m.events ?? [];
       store.errors = m.errors ?? [];
+      // Orijin yoksa config fırlatma sahası (cihaz/manuel tercih edilirse üzerine yazılmaz)
+      if (!store.launchOrigin && m.config?.launchSite) {
+        store.setLaunchOrigin(m.config.launchSite.lat, m.config.launchSite.lon, 'config', { force: false });
+      }
       for (const [name, s] of Object.entries(m.series ?? {})) {
         store.ensureSeries(name).seed(s);
         for (let i = 0; i < s.t.length; i++) {

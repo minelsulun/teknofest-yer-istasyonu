@@ -103,20 +103,22 @@ export class Simulator {
     return t < EVENTS.mainT ? 2 : 4;              // roket: sürüklenme → ikisi de
   }
 
+  // UKB spesifikasyonu §4.5 — bit 0…7 (landed/apogee/separation yok)
   #statusBits(source, t) {
     const B = this.cfg.flightBits;
     const rocket = source === 'rocket';
-    const landT = rocket ? EVENTS.rocketLandT : EVENTS.payloadLandT;
+    const alt = rocket ? rocketAlt(t) : payloadAlt(t);
+    const tilt = rocket ? rocketTilt(t) : payloadTilt(t);
     let bits = 0;
     const set = (name, cond) => { if (cond && B[name] !== undefined) bits |= 1 << B[name]; };
     set('launch', t > 0);
     set('burnout', t > EVENTS.burnoutT);
-    set('apogee', t > EVENTS.apogeeT);
+    set('minAltitude', alt > EVENTS.sepAltMin);
+    set('angleCondition', tilt >= EVENTS.sepTiltDeg);
     set('descent', t > EVENTS.apogeeT);
-    set('separation', t > SEP_T);
     set('drogue', t > SEP_T);
+    set('mainThreshold', rocket && t > EVENTS.apogeeT && alt <= EVENTS.mainAlt);
     set('main', rocket && t > EVENTS.mainT);
-    set('landed', t > landT);
     return bits;
   }
 

@@ -18,7 +18,7 @@ export function init() {
       <div class="gps-row"><span class="fx bad">FIX YOK</span><span class="meta2"></span></div>`;
     el.querySelector('button').onclick = () => {
       const g = store.sources[src]?.gps;
-      if (g) navigator.clipboard?.writeText(`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}`).catch(() => {});
+      if (g?.gpsFix === 1) navigator.clipboard?.writeText(`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}`).catch(() => {});
     };
   }
 }
@@ -33,11 +33,14 @@ export function render() {
     const fx = el.querySelector('.fx');
     const meta = el.querySelector('.meta2');
 
-    const ctext = `${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}`;
+    const hasFix = g.gpsFix === 1;
+    const ctext = hasFix
+      ? `${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}`
+      : 'geçersiz (fix yok)';
     if (coords.textContent !== ctext) coords.textContent = ctext;
 
-    fx.textContent = g.gpsFix ? 'FIX' : 'FIX YOK';
-    fx.className = `fx ${g.gpsFix ? 'ok' : 'bad'}`;
+    fx.textContent = hasFix ? 'FIX' : 'FIX YOK';
+    fx.className = `fx ${hasFix ? 'ok' : 'bad'}`;
 
     const age = st.gpsAgeMs;
     const ageTxt = age != null && age > 5000 ? ` · ${(age / 1000).toFixed(0)} sn önce` : '';

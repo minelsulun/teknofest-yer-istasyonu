@@ -38,8 +38,11 @@ Panel kısayolları ve modlar:
 - [ ] Laptop uykusu/ekran kapanması KAPALI (panelde Wake Lock var ama OS ayarı da kapat)
 - [ ] LoRa alıcı(lar) takılı: macOS `/dev/cu.usbserial-*` (tty değil **cu**), Windows `COMx`
 - [ ] Windows: CH340/CP2102 sürücüleri kurulu (offline kurulumlar `tools/` klasöründe tutulur)
-- [ ] Baud doğru (modül varsayılanı çoğu zaman **9600**'dür, UI'dan seçilir)
+- [ ] Baud **9600** (E32 LoRa); UKB USB CDC testinde baud genelde önemsiz, panel HEX satırlarını da çözer
+- [ ] Arduino IDE / başka serial monitor **kapalı** olmalı — Windows’ta COM port tek uygulamaya aittir
 - [ ] Roket ve görev yükü alıcıları **ayrı portlara**, panelde doğru kaynağa atanmış
+  - UKB USB CDC (`P1 HEX …` metin) → test için doğrudan bağlanılabilir (otomatik HEX parse)
+  - Yer E32 LoRa alıcı → uçuş için ham binary (9600)
 - [ ] `logs/` diskinde yer var; her oturum ham `.bin` + `.jsonl` kaydeder
 
 ## Mimari (özet)
@@ -50,8 +53,8 @@ Seri port / Simülatör → Framer (resync) → Decoder (tablo güdümlü) → F
                                                                    → Logger (.bin + .jsonl)
 ```
 
-- Paket tanımları **tek yerde**: `src/protocol/packets.js` (0x01 telemetri 25 B, 0x02 GPS 14 B)
-- Uçuş durum **bit pozisyonları**: `config/default.json` → firmware ekibiyle netleştirilecek
+- Paket tanımları **tek yerde**: `src/protocol/packets.js` (0x01 telemetri 25 B, 0x02 GPS 14 B) — bkz. `docs/Yer_Istasyonu_LoRa_Telemetri_Spesifikasyonu.md`
+- Uçuş durum **bit pozisyonları**: `config/default.json` → UKB §4.5 (kalkış…ana paraşüt emri)
 - Terminal basım formatı: `src/log/formatter.js` (hakem formatı gelince tek fonksiyon değişir)
 - Hata kodları kataloğu: `src/errors/errorCodes.js` (E1xx iletişim, E2xx sensör, E3xx uçuş, E4xx yer istasyonu)
 - HYİ (hakem yer istasyonu) encoder'ı: `src/protocol/hyiEncoder.js` — güncel yıl EK-8 ile doğrulanmadan kullanılmaz

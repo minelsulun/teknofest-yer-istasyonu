@@ -2,30 +2,30 @@
   "http": { "port": 8080 },
   "mission": { "name": "YÜKSEK İRTİFA" },
   "serial": {
-    "defaultBaud": 115200,
+    "defaultBaud": 9600,
     "bauds": [9600, 19200, 38400, 57600, 115200]
   },
   "sources": {
-    "rocket":  { "label": "ROKET",      "nominalHz": 10 },
-    "payload": { "label": "GÖREV YÜKÜ", "nominalHz": 10 }
+    "rocket":  { "label": "ROKET",      "nominalHz": 0.67 },
+    "payload": { "label": "GÖREV YÜKÜ", "nominalHz": 0.67 }
   },
   "broadcast": {
     "intervalMs": 50,
     "maxBufferedBytes": 262144
   },
   "flightBits": {
-    "_comment": "uint16 uçuş durum bitleri — bit pozisyonları uçuş yazılımı ekibiyle NETLEŞTİRİLECEK. Simülatör de aynı haritayı kullanır.",
+    "_comment": "uint16 uçuş durum bitleri — UKB LoRa telemetri spesifikasyonu §4.5 (bit 0 = LSB). bit 8–15 rezerve.",
     "launch": 0,
     "burnout": 1,
-    "apogee": 2,
-    "descent": 3,
-    "separation": 4,
+    "minAltitude": 2,
+    "angleCondition": 3,
+    "descent": 4,
     "drogue": 5,
-    "main": 6,
-    "landed": 7
+    "mainThreshold": 6,
+    "main": 7
   },
   "thresholds": {
-    "packetTimeoutMs": 2000,
+    "packetTimeoutMs": 5000,
     "rateLowFactor": 0.5,
     "resyncBurstBytesPerSec": 200,
     "gpsNoFixSec": 10,

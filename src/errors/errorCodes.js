@@ -25,7 +25,7 @@ export const CATALOG = {
   E304: { sev: 'CRIT', title: 'Sürüklenme paraşütü açılmadı', hint: '5000 m altında hâlâ paraşütsüz alçalıyor!' },
   E305: { sev: 'CRIT', title: 'Ana paraşüt açılmadı', hint: '400 m altında ana paraşüt yok — çarpma riski!' },
   E306: { sev: 'CRIT', title: 'Balistik iniş hızı', hint: 'İniş hızı güvenli sınırın çok üstünde!' },
-  E307: { sev: 'WARN', title: 'Ayrılma koşulu sağlandı, olay biti yok', hint: 'İrtifa+açı kriteri sağlandı ama firmware ayrılma raporlamadı.' },
+  E307: { sev: 'WARN', title: 'Ayrılma koşulu sağlandı, drogue biti yok', hint: 'İrtifa+açı kriteri sağlandı ama firmware sürüklenme (bit 5) raporlamadı.' },
 
   // E4xx — Yer istasyonu
   E401: { sev: 'WARN', title: 'Log yazma hatası', hint: 'Disk dolu veya izin sorunu; kayıt riski!' },

@@ -56,7 +56,7 @@ const RULES = [
       && c.tel.altitude < c.th.ballisticBelowAltM && c.flight.vs < -c.th.ballisticDescentMs },
   { code: 'E307', up: 10, down: 5, latch: false, sources: ['rocket'],
     when: (c) => c.tel !== null && c.tel.altitude > c.th.separationAltM
-      && c.tel.rocketAngle >= (90 - c.th.separationAngleDeg) && !c.flight.bits.separation },
+      && c.tel.rocketAngle >= (90 - c.th.separationAngleDeg) && !c.flight.bits.drogue },
 ];
 
 export class ErrorEngine {

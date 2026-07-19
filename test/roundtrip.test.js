@@ -45,7 +45,7 @@ test('roundtrip 0x02: 300 rastgele değer seti', () => {
       speedKmh: rnd() * 2000,
       satellites: Math.floor(rnd() * 41),
       hdop: rnd() * 25.5,
-      gpsFix: Math.floor(rnd() * 4),
+      gpsFix: Math.floor(rnd() * 2),
     };
     const p = decode(P2, encode(P2, v));
     assert.equal(p.lat, Math.round(v.lat * 1e6) / 1e6);

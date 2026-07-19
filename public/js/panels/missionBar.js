@@ -46,9 +46,9 @@ function achieved(st) {
     true,
     st.phase >= 1 || b.launch,
     st.phase >= 2 || b.burnout,
-    st.phase >= 3 || b.separation || b.drogue || rec >= 2,
-    st.phase >= 4 || b.main || rec === 3 || rec === 4,
-    st.phase >= 5 || b.landed,
+    st.phase >= 3 || b.drogue || (b.minAltitude && b.angleCondition) || rec >= 2,
+    st.phase >= 4 || b.main || b.mainThreshold || rec === 3 || rec === 4,
+    st.phase >= 5,
   ];
 }
 

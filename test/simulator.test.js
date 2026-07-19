@@ -40,12 +40,16 @@ test('olay sırası ve zamanlar ±%2: burnout → ayrılma → ana → iniş', (
   const T = tel('rocket');
   const tBurnout = T.find((p) => bit(p, 'burnout'))?.t;
   const tSep = T.find((p) => p.recovery === 2)?.t;
+  const tDrogue = T.find((p) => bit(p, 'drogue'))?.t;
   const tMain = T.find((p) => p.recovery === 4)?.t;
-  const tLanded = T.find((p) => bit(p, 'landed'))?.t;
+  const tMainBit = T.find((p) => bit(p, 'main'))?.t;
+  const tLanded = T.find((p) => p.t > EVENTS.mainT && p.altitude < 5)?.t;
 
   assert.ok(Math.abs(tBurnout - EVENTS.burnoutT) <= tol(EVENTS.burnoutT) + 0.2, `burnout ${tBurnout}`);
   assert.ok(Math.abs(tSep - SEP_T) <= tol(SEP_T) + 0.2, `ayrılma ${tSep} (beklenen ~${SEP_T.toFixed(1)})`);
+  assert.ok(Math.abs(tDrogue - SEP_T) <= tol(SEP_T) + 0.2, `drogue biti ${tDrogue}`);
   assert.ok(Math.abs(tMain - EVENTS.mainT) <= tol(EVENTS.mainT) + 0.2, `ana paraşüt ${tMain}`);
+  assert.ok(Math.abs(tMainBit - EVENTS.mainT) <= tol(EVENTS.mainT) + 0.2, `main biti ${tMainBit}`);
   assert.ok(Math.abs(tLanded - EVENTS.rocketLandT) <= tol(EVENTS.rocketLandT) + 0.2, `iniş ${tLanded}`);
 });
 
@@ -67,7 +71,7 @@ test('basınç ISA ile tutarlı: tepe noktasında ~366 hPa', () => {
 
 test('görev yükü ayrı iner: 509.4 s ±%2 civarında yerde, inişten sonra da yayın sürer', () => {
   const P = tel('payload');
-  const tLanded = P.find((p) => bit(p, 'landed'))?.t;
+  const tLanded = P.find((p) => p.t > EVENTS.mainT && p.altitude < 5)?.t;
   assert.ok(Math.abs(tLanded - EVENTS.payloadLandT) <= tol(EVENTS.payloadLandT) + 0.2, `g.yükü iniş ${tLanded}`);
   const after = P.filter((p) => p.t > EVENTS.payloadLandT + 10);
   assert.ok(after.length > 50, 'inişten sonra kurtarma yayını sürmeli');

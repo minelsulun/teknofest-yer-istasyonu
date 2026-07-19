@@ -30,7 +30,8 @@ function mkEngine() {
 test('E101: paket zaman aşımı yükselir, veri gelince düşer', () => {
   const { engine } = mkEngine();
   let now = 100000;
-  const stale = mkCtx({ stats: { lastPacketAt: now - 5000, hz: () => 0 } });
+  const timeout = CONFIG.thresholds.packetTimeoutMs;
+  const stale = mkCtx({ stats: { lastPacketAt: now - timeout - 1, hz: () => 0 } });
   engine.tick({ rocket: stale }, now);
   assert.ok(engine.active().some((e) => e.code === 'E101'));
 

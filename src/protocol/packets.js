@@ -1,7 +1,7 @@
 // Tek doğruluk kaynağı: LoRa paket yapıları.
-// Kaynak: takım uçuş yazılımı "Package Structure" dokümanları (ID 0x01, 0x02).
-// Little-endian, padding'siz (Python struct '<...' ile birebir).
-// Yeni paket tipi eklemek = bu tabloya tanım eklemek; decoder/encoder/framer kod değişikliği istemez.
+// Kaynak: docs/Yer_Istasyonu_LoRa_Telemetri_Spesifikasyonu.md (+ Package Structure ID 0x01/0x02).
+// Little-endian, padding'siz (Python struct '<BfffffBBH' / '<BiiHBBB' ile birebir).
+// Framing: ilk byte = paket ID; CRC/header yok. Yeni paket tipi = bu tabloya tanım eklemek.
 
 const TYPES = {
   u8:  { size: 1, read: 'readUInt8',    write: 'writeUInt8',    lo: 0,           hi: 255 },
@@ -41,7 +41,7 @@ export const PACKETS = new Map([
     { key: 'speedKmh',   lbl: 'Hız',     t: 'u16', div: 10,  unit: 'km/h', min: 0,    max: 2000 },
     { key: 'satellites', lbl: 'Uydu',    t: 'u8',  unit: '',              min: 0,    max: 40 },
     { key: 'hdop',       lbl: 'HDOP',    t: 'u8',  div: 10,  unit: '' },
-    { key: 'gpsFix',     lbl: 'GPS Fix', t: 'u8',  unit: '',              min: 0,    max: 3 },
+    { key: 'gpsFix',     lbl: 'GPS Fix', t: 'u8',  unit: '',              enum: [0, 1] },
   ])],
 ]);
 

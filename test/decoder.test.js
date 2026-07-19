@@ -104,6 +104,11 @@ test('violation: enlem 95° aralık dışı', () => {
   assert.match(violation(P2, p), /aralık dışı/);
 });
 
+test('violation: gpsFix=2 (yalnız 0/1 geçerli) reddedilir', () => {
+  const buf = encode(P2, { ...VALID2, gpsFix: 2 });
+  assert.match(violation(P2, decode(P2, buf)), /tanımsız/);
+});
+
 test('violation: geçerli paketler temiz geçer', () => {
   assert.equal(violation(P1, decode(P1, encode(P1, VALID1))), null);
   assert.equal(violation(P2, decode(P2, encode(P2, VALID2))), null);

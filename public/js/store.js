@@ -27,6 +27,8 @@ class Series {
   }
 }
 
+const LS_ORIGIN = 'yi-launch-origin';
+
 export const store = {
   connected: false,
   cfg: null,
@@ -37,6 +39,8 @@ export const store = {
   series: {},      // kaynak → Series
   maxPoint: {},    // kaynak → {t, alt} — apogee işareti için
   gpsTrack: {},    // kaynak → {origin, pts:[[x,y]…] m, last:{lat,lon,distM,bearingDeg}}
+  // Mesafe/kerteriz ve harita "fırlatma" noktası. Öncelik: manuel/cihaz → config.
+  launchOrigin: null, // { lat, lon, source: 'device'|'manual'|'config'|'gps' }
   events: [],
   errors: [],
   dirty: true,       // panel yeniden çizimi gerekli
@@ -53,12 +57,44 @@ export const store = {
     const mp = this.maxPoint[name];
     if (!mp || alt > mp.alt) this.maxPoint[name] = { t, alt };
   },
+  // Referans noktayı ayarla; mevcut GPS izlerini yeni orijine göre yeniden hesapla.
+  // force=false iken cihaz/config, kullanıcı manuel girdiyse üzerine yazmaz.
+  setLaunchOrigin(lat, lon, source = 'manual', { force = true } = {}) {
+    lat = Number(lat); lon = Number(lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return false;
+    if (!force && this.launchOrigin?.source === 'manual') return false;
+    this.launchOrigin = { lat, lon, source };
+    if (source === 'manual' || source === 'device') {
+      try { localStorage.setItem(LS_ORIGIN, JSON.stringify({ lat, lon, source })); } catch { /* ignore */ }
+    }
+    for (const name of Object.keys(this.gpsTrack)) {
+      const old = this.gpsTrack[name];
+      if (!old) continue;
+      const ll = old.ll ? [...old.ll] : [];
+      this.gpsTrack[name] = { origin: { lat, lon }, pts: [], ll: [], last: null };
+      for (const [la, lo] of ll) this.addGps(name, la, lo);
+    }
+    this.gpsDirty = true;
+    this.dirty = true;
+    return true;
+  },
+  loadLaunchOriginFromStorage() {
+    try {
+      const raw = localStorage.getItem(LS_ORIGIN);
+      if (!raw) return false;
+      const o = JSON.parse(raw);
+      return this.setLaunchOrigin(o.lat, o.lon, o.source === 'device' ? 'device' : 'manual');
+    } catch { return false; }
+  },
   // lat/lon → fırlatma noktası merkezli metre düzlemi (eşit-dikdörtgen yaklaşımı)
   // ll: ham [lat,lon] geçmişi — gerçek harita (Leaflet) izi buradan çizilir
   addGps(name, lat, lon) {
     let tr = this.gpsTrack[name];
     if (!tr) {
-      tr = this.gpsTrack[name] = { origin: { lat, lon }, pts: [], ll: [], last: null };
+      const o = this.launchOrigin ?? { lat, lon };
+      if (!this.launchOrigin) this.launchOrigin = { lat, lon, source: 'gps' };
+      tr = this.gpsTrack[name] = { origin: { lat: o.lat, lon: o.lon }, pts: [], ll: [], last: null };
     }
     const { origin } = tr;
     const x = (lon - origin.lon) * 111320 * Math.cos(origin.lat * Math.PI / 180);

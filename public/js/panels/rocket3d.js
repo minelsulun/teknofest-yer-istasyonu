@@ -339,8 +339,8 @@ function tryLoadGltf() {
 function isSeparated(rSt, pSt) {
   return (rSt?.tel?.recovery ?? 0) >= 2
     || (pSt?.tel?.recovery ?? 0) >= 2
-    || rSt?.bits?.separation === true
-    || pSt?.bits?.separation === true
+    || rSt?.bits?.drogue === true
+    || pSt?.bits?.drogue === true
     || (pSt?.phase ?? 0) >= 3;
 }
 

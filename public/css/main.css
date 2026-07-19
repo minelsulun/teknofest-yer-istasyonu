@@ -283,6 +283,18 @@ button.btn.armed { border-color: var(--green); color: var(--green); }
 #gps-payload-panel h3 { color: var(--amber); }
 
 /* Gerçek harita (Leaflet + OSM) — koyu tema filtresi karo katmanına uygulanır */
+.drift-origin {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  margin-bottom: 8px; font-size: 11.5px;
+}
+.drift-origin label { color: var(--dim); flex-shrink: 0; }
+.drift-origin input {
+  width: 96px; background: var(--bg-2); color: var(--fg);
+  border: 1px solid var(--border); border-radius: 4px;
+  padding: 3px 6px; font-family: var(--font-num); font-size: 11.5px;
+}
+.drift-origin input:focus { outline: none; border-color: rgba(77,210,255,.5); }
+.drift-origin #do-src { color: var(--dim); font-size: 10.5px; margin-left: 2px; }
 #drift-map {
   height: 240px; border-radius: var(--r-s); overflow: hidden;
   background: #0a0f16; outline: 1px solid var(--border-soft);
