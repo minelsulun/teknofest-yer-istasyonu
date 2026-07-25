@@ -75,7 +75,7 @@ setInterval(() => {
   for (const [name, src] of Object.entries(hub.sources)) {
     ctx[name] = {
       source: name,
-      expected: sim !== null || replayHandle !== null || portManager.isOpen(name),
+      expected: sim !== null || replayHandle !== null || portManager.isOpen(name) || portManager.anyOpen(),
       tel: src.flight.tel,
       gps: src.flight.gps,
       flight: src.flight,

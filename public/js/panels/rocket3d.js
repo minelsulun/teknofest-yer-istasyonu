@@ -400,12 +400,35 @@ export function render(dt) {
   const pSt = store.sources.payload ?? null;
 
   if (!rSt?.tel) {
+    // Yalnız görev yükü (GY) geliyorsa onu merkezde göster
+    if (pSt?.tel) {
+      const P = vehicles.payload;
+      vehicles.rocket.group.visible = false;
+      P.group.visible = true;
+      P.label.visible = true;
+      const pAltFrac = updateCommon(P, pSt, dt, 0, 0);
+      P.chutes.single.visible = (pSt.tel.recovery ?? 0) >= 2;
+      P.chutes.single.position.set(0, P.riseY + 3.4, 0);
+      P.label.position.set(0, P.riseY + P.topOffset, 0);
+      controls.target.lerp(new THREE.Vector3(0, P.riseY * 0.75 + 1.2, 0), Math.min(1, dt * 3));
+      skyColor.lerpColors(SKY_GROUND, SKY_SPACE, pAltFrac);
+      scene.background.copy(skyColor);
+      scene.fog.color.copy(skyColor);
+      stars.material.opacity = 0.15 + pAltFrac * 0.75;
+      flagEl.classList.add('hidden');
+      controls.update();
+      renderer.render(scene, camera);
+      return;
+    }
+    vehicles.rocket.group.visible = true;
+    vehicles.payload.group.visible = false;
     vehicles.rocket.group.rotation.y += dt * 0.25; // veri yokken vitrin dönüşü
     controls.update();
     renderer.render(scene, camera);
     return;
   }
 
+  vehicles.rocket.group.visible = true;
   const separated = isSeparated(rSt, pSt);
   const R = vehicles.rocket;
   const P = vehicles.payload;

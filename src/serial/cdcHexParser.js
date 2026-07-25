@@ -1,19 +1,22 @@
-// Metin seri akışları (Pico alıcı / UKB USB CDC):
-//   1) HEX:  "P1 HEX (26): 01 … seq"
-//   2) Alan: receiver-code.py v1.1 satırları (Seq, Link%, lost_gap, opsiyonel RSSI)
-// Gerçek LoRa E32 transparent UART ham binary'dir (P1=26, P2=14).
+// Metin seri akışları — tek COM'da [UKB] + [GY] karışık gelebilir:
+//   [UKB] P1/P2 …  → roket
+//   [GY] No=…      → görev yükü (+ opsiyonel GPS: Lat Lon GpsAlt Sats Fix)
+// Yapışık satırlar (…Pitch=-7.14[UKB] P1…) marker'da bölünür.
+// Binary: P1=26 B, P2=14 B, P3(GY)=39 B.
 
 import { PACKETS, RECOVERY_LABELS, rssiByteToDbm } from '../protocol/packets.js';
 import { decode, violation } from '../protocol/decoder.js';
 
-const HEX_LINE = /^P([12])\s+HEX\s*\((\d+)\)\s*:\s*((?:[0-9A-Fa-f]{2}[\s]*)+)$/i;
+const HEX_LINE = /^(?:\[UKB\]\s+)?P([123])\s+HEX\s*\((\d+)\)\s*:\s*((?:[0-9A-Fa-f]{2}[\s]*)+)$/i;
 
-// v1.1 Pico: ... Bits=0x0000 Seq=3 Link=100% (Iyi) lost_gap=0 [RSSI=…]
-const P1_TEXT = /^P1\s+P=(-?\d+(?:\.\d+)?)hPa\s+Alt=(-?\d+(?:\.\d+)?)m\s+Pitch=(-?\d+(?:\.\d+)?)\s+Roll=(-?\d+(?:\.\d+)?)\s+Yaw=(-?\d+(?:\.\d+)?)(?:\s+RAngle=(\d+))?\s+Rec=(\d+)(?:\([^)]*\))?\s+Bits=0x([0-9A-Fa-f]+)(?:\s+Seq=(\d+))?(?:\s+Link=(\d+)%\s*\(([^)]*)\))?(?:\s+lost_gap=(\d+))?(?:\s+RSSI=(\d+)(?:\s*\(~?(-?\d+)\s*dBm\))?)?\s*$/i;
+const P1_TEXT = /^(?:\[UKB\]\s+)?P1\s+P=(-?\d+(?:\.\d+)?)hPa\s+Alt=(-?\d+(?:\.\d+)?)m\s+Pitch=(-?\d+(?:\.\d+)?)\s+Roll=(-?\d+(?:\.\d+)?)\s+Yaw=(-?\d+(?:\.\d+)?)(?:\s+RAngle=(\d+))?\s+Rec=(\d+)(?:\([^)]*\))?\s+Bits=0x([0-9A-Fa-f]+)(?:\s+Seq=(\d+))?(?:\s+Link=(\d+)%\s*\(([^)]*)\))?(?:\s+lost_gap=(\d+))?(?:\s+RSSI=(\d+)(?:\s*\(~?(-?\d+)\s*dBm\))?)?\s*$/i;
 
-const P2_TEXT = /^P2\s+Lat=(-?\d+(?:\.\d+)?)\s+Lon=(-?\d+(?:\.\d+)?)\s+Spd=(-?\d+(?:\.\d+)?)km\/h\s+Sats=(\d+)\s+HDOP=(-?\d+(?:\.\d+)?)\s+Fix=(\d+)(?:\s+RSSI=(\d+)(?:\s*\(~?(-?\d+)\s*dBm\))?)?\s*$/i;
+const P2_TEXT = /^(?:\[UKB\]\s+)?P2\s+Lat=(-?\d+(?:\.\d+)?)\s+Lon=(-?\d+(?:\.\d+)?)\s+Spd=(-?\d+(?:\.\d+)?)km\/h\s+Sats=(\d+)\s+HDOP=(-?\d+(?:\.\d+)?)\s+Fix=(\d+)(?:\s+RSSI=(\d+)(?:\s*\(~?(-?\d+)\s*dBm\))?)?\s*$/i;
 
-const TEXT_MARK = /P[12]\s+HEX\s*\(|===\s*LoRa\s+TX|^P1\s+P=|^P2\s+Lat=/im;
+// GPS kuyruğu isteğe bağlı (eski alıcı / yeni çift LoRa)
+const GY_TEXT = /^\[GY\]\s+No=(\d+)\s+Alt=(-?\d+(?:\.\d+)?)m\s+P=(-?\d+(?:\.\d+)?)hPa\s+T=(-?\d+(?:\.\d+)?)C\s+RH=(-?\d+(?:\.\d+)?)%\s+Pitch=(-?\d+(?:\.\d+)?)\s+Roll=(-?\d+(?:\.\d+)?)\s+Acc=(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\s+H2=(-?\d+(?:\.\d+)?)\s+CO2=(-?\d+(?:\.\d+)?)\s+NH3=(-?\d+(?:\.\d+)?)(?:\s+Lat=(-?\d+(?:\.\d+)?)\s+Lon=(-?\d+(?:\.\d+)?)\s+GpsAlt=(-?\d+(?:\.\d+)?)m\s+Sats=(\d+)\s+Fix=(\d+))?\s*$/i;
+
+const TEXT_MARK = /P[123]\s+HEX\s*\(|===\s*LoRa\s+TX|\[UKB\]|\[GY\]|^P1\s+P=|^P2\s+Lat=/im;
 
 const REC_SHORT = { 0: 'yok', 2: 'drogue', 3: 'ana', 4: 'ikisi' };
 
@@ -26,6 +29,30 @@ export function looksLikeCdc(chunk) {
   }
   if (printable / chunk.length < 0.85) return false;
   return TEXT_MARK.test(chunk.toString('latin1'));
+}
+
+/** Yapışık [UKB]/[GY] kayıtlarını satır sınırına ayır */
+export function splitTaggedRecords(text) {
+  return text.replace(/(?!^)(\[(?:UKB|GY)\])/gi, '\n$1');
+}
+
+/** Binary/metin GY paketini hub/UI için tamamla */
+export function enrichGyPacket(pkt) {
+  pkt._route = 'payload';
+  pkt._name = 'gy';
+  if (pkt.packetNo == null && pkt.packetSeq != null) pkt.packetNo = pkt.packetSeq;
+  pkt.packetSeq = (pkt.packetNo ?? 0) & 0xff;
+  pkt.yaw ??= 0;
+  pkt.rocketAngle = Math.min(180, Math.round(Math.hypot(pkt.pitch ?? 0, pkt.roll ?? 0)));
+  pkt.recovery ??= 0;
+  pkt.statusBits ??= 0;
+  pkt.accY ??= 0;
+  pkt.accZ ??= 0;
+  pkt.speedKmh ??= 0;
+  pkt.hdop ??= 0;
+  if (pkt.gpsAlt === undefined) pkt.gpsAlt = null;
+  pkt._link = { seq: pkt.packetSeq };
+  return pkt;
 }
 
 export function hexLineToBuffer(line) {
@@ -42,14 +69,17 @@ export function hexLineToBuffer(line) {
   return buf;
 }
 
-/** Pico / CDC alan satırı → paket (+ opsiyonel _link meta) */
+/** Metin satırı → paket; _route: 'rocket' | 'payload' */
 export function parseTextPacketLine(line) {
   const s = line.trim();
+  if (!s) return null;
+
   let m = s.match(P1_TEXT);
   if (m) {
     const pkt = {
       _id: 1,
       _name: 'telemetry',
+      _route: 'rocket',
       pressure: Number(m[1]),
       altitude: Number(m[2]),
       pitch: Number(m[3]),
@@ -71,11 +101,13 @@ export function parseTextPacketLine(line) {
     if (Object.keys(link).length) pkt._link = link;
     return pkt;
   }
+
   m = s.match(P2_TEXT);
   if (m) {
     const pkt = {
       _id: 2,
       _name: 'gps',
+      _route: 'rocket',
       lat: Number(m[1]),
       lon: Number(m[2]),
       speedKmh: Number(m[3]),
@@ -92,14 +124,57 @@ export function parseTextPacketLine(line) {
     }
     return pkt;
   }
+
+  m = s.match(GY_TEXT);
+  if (m) {
+    const no = Number(m[1]);
+    const pitch = Number(m[6]);
+    const roll = Number(m[7]);
+    const pkt = {
+      _id: 3,
+      packetNo: no,
+      altitude: Number(m[2]),
+      pressure: Number(m[3]),
+      tempC: Number(m[4]),
+      humidity: Number(m[5]),
+      pitch,
+      roll,
+      accX: Number(m[8]),
+      accY: Number(m[9]),
+      accZ: Number(m[10]),
+      h2: Number(m[11]),
+      co2: Number(m[12]),
+      nh3: Number(m[13]),
+    };
+    if (m[14] !== undefined) {
+      pkt.lat = Number(m[14]);
+      pkt.lon = Number(m[15]);
+      pkt.gpsAlt = Number(m[16]);
+      pkt.satellites = Number(m[17]);
+      pkt.gpsFix = Number(m[18]);
+    }
+    return enrichGyPacket(pkt);
+  }
   return null;
 }
 
 function accept(pkt) {
+  if (pkt._id === 3) {
+    for (const k of ['altitude', 'pressure', 'pitch', 'roll', 'tempC', 'humidity']) {
+      if (!Number.isFinite(pkt[k])) return { bad: `${k} sonlu değil` };
+    }
+    if (pkt.altitude < -500 || pkt.altitude > 12000) return { bad: `altitude=${pkt.altitude} aralık dışı` };
+    if (pkt.pressure < 0 || pkt.pressure > 1200) return { bad: `pressure=${pkt.pressure} aralık dışı` };
+    if (pkt.lat != null) {
+      if (!Number.isFinite(pkt.lat) || pkt.lat < -90 || pkt.lat > 90) return { bad: `lat=${pkt.lat} aralık dışı` };
+      if (!Number.isFinite(pkt.lon) || pkt.lon < -180 || pkt.lon > 180) return { bad: `lon=${pkt.lon} aralık dışı` };
+      if (pkt.gpsFix != null && pkt.gpsFix !== 0 && pkt.gpsFix !== 1) return { bad: `gpsFix=${pkt.gpsFix}` };
+    }
+    return { pkt };
+  }
   const defn = PACKETS.get(pkt._id);
   if (!defn) return null;
-  // _link meta violation dışı
-  const { _link, ...fields } = pkt;
+  const { _link, _route, ...fields } = pkt;
   const bad = violation(defn, { ...fields, _id: pkt._id, _name: pkt._name });
   if (bad) return { bad };
   return { pkt };
@@ -113,6 +188,7 @@ export class CdcHexParser {
 
   push(chunk) {
     this.lineBuf += chunk.toString('utf8');
+    this.lineBuf = splitTaggedRecords(this.lineBuf);
     if (this.lineBuf.length > 16384) {
       this.stats.droppedBytes += this.lineBuf.length - 8192;
       this.lineBuf = this.lineBuf.slice(-8192);
@@ -128,13 +204,15 @@ export class CdcHexParser {
       const hexBuf = hexLineToBuffer(line);
       if (hexBuf) {
         const defn = PACKETS.get(hexBuf[0]);
-        const pkt = decode(defn, hexBuf);
+        let pkt = decode(defn, hexBuf);
         const bad = violation(defn, pkt);
         if (bad) {
           this.stats.resyncBytes++;
           this.stats.lastViolation = bad;
           continue;
         }
+        if (pkt._id === 3) pkt = enrichGyPacket(pkt);
+        else pkt._route = 'rocket';
         this.stats.packets++;
         out.push(pkt);
         continue;
@@ -156,11 +234,10 @@ export class CdcHexParser {
   }
 }
 
-/** Terminal basımı — Pico receiver-code.py ile uyumlu v1.1 */
 export function formatWireTextLine(pkt, link = null) {
   if (pkt._id === 1) {
     const rec = REC_SHORT[pkt.recovery] ?? RECOVERY_LABELS[pkt.recovery] ?? String(pkt.recovery);
-    let line = `P1 P=${pkt.pressure.toFixed(2)}hPa Alt=${pkt.altitude.toFixed(2)}m ` +
+    let line = `[UKB] P1 P=${pkt.pressure.toFixed(2)}hPa Alt=${pkt.altitude.toFixed(2)}m ` +
       `Pitch=${pkt.pitch.toFixed(2)} Roll=${pkt.roll.toFixed(2)} Yaw=${pkt.yaw.toFixed(2)} ` +
       `RAngle=${pkt.rocketAngle} Rec=${pkt.recovery}(${rec}) Bits=0x${pkt.statusBits.toString(16).padStart(4, '0')} ` +
       `Seq=${pkt.packetSeq ?? 0}`;
@@ -173,10 +250,22 @@ export function formatWireTextLine(pkt, link = null) {
     return line;
   }
   if (pkt._id === 2) {
-    let line = `P2 Lat=${pkt.lat.toFixed(6)} Lon=${pkt.lon.toFixed(6)} ` +
+    let line = `[UKB] P2 Lat=${pkt.lat.toFixed(6)} Lon=${pkt.lon.toFixed(6)} ` +
       `Spd=${pkt.speedKmh.toFixed(1)}km/h Sats=${pkt.satellites} HDOP=${pkt.hdop.toFixed(1)} Fix=${pkt.gpsFix}`;
     if (link?.rssiRaw != null) {
       line += ` RSSI=${link.rssiRaw} (~${link.rssiDbm} dBm)`;
+    }
+    return line;
+  }
+  if (pkt._id === 3) {
+    let line = `[GY] No=${pkt.packetNo ?? pkt.packetSeq} Alt=${pkt.altitude.toFixed(1)}m ` +
+      `P=${pkt.pressure.toFixed(1)}hPa T=${pkt.tempC.toFixed(2)}C RH=${pkt.humidity.toFixed(2)}% ` +
+      `Pitch=${pkt.pitch.toFixed(2)} Roll=${pkt.roll.toFixed(2)} ` +
+      `Acc=${pkt.accX.toFixed(2)}/${pkt.accY.toFixed(2)}/${pkt.accZ.toFixed(2)} ` +
+      `H2=${pkt.h2} CO2=${pkt.co2} NH3=${pkt.nh3}`;
+    if (pkt.lat != null && pkt.lon != null) {
+      line += ` Lat=${pkt.lat.toFixed(6)} Lon=${pkt.lon.toFixed(6)}` +
+        ` GpsAlt=${(pkt.gpsAlt ?? 0).toFixed(1)}m Sats=${pkt.satellites ?? 0} Fix=${pkt.gpsFix ?? 0}`;
     }
     return line;
   }

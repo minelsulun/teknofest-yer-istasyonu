@@ -16,7 +16,7 @@ export class SourceStats {
     this.stamps.push(now);
     this.lastPacketAt = now;
     this.totalPackets++;
-    if (id === 1) this.totalTel++;
+    if (id === 1 || id === 3) this.totalTel++;
     else if (id === 2) this.totalGps++;
   }
 

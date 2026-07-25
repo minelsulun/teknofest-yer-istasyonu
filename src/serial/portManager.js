@@ -85,6 +85,14 @@ export class PortManager {
     return this.ports.get(source)?.port?.isOpen ?? false;
   }
 
+  /** Tek COM demux: herhangi bir port açıkken her iki kaynak da "beklenen" sayılır */
+  anyOpen() {
+    for (const e of this.ports.values()) {
+      if (e.port?.isOpen) return true;
+    }
+    return false;
+  }
+
   status() {
     const out = {};
     for (const [source, e] of this.ports.entries()) {

@@ -5,7 +5,7 @@
 
 import { PACKETS } from '../protocol/packets.js';
 import { decode, violation } from '../protocol/decoder.js';
-import { CdcHexParser, looksLikeCdc } from './cdcHexParser.js';
+import { CdcHexParser, looksLikeCdc, enrichGyPacket } from './cdcHexParser.js';
 
 const MAX_BUF = 4096;
 const PEEK_MAX = 2048;
@@ -81,6 +81,8 @@ export class Framer {
       if (this.rssiAppend) {
         pkt._rssi = this.buf[defn.length];
       }
+      if (pkt._id === 3) enrichGyPacket(pkt);
+      else if (pkt._id === 1 || pkt._id === 2) pkt._route = 'rocket';
       out.push(pkt);
       this.stats.packets++;
       this.buf = this.buf.subarray(need);

@@ -75,7 +75,10 @@ export function init() {
 }
 
 export function render() {
-  const st = store.selState();
+  // Göstergeler: roket öncelikli; yoksa görev yükü
+  const st = store.sources.rocket?.tel
+    ? store.sources.rocket
+    : (store.sources.payload?.tel ? store.sources.payload : null);
   if (!st?.tel) return;
   gSpeed.set(Math.abs(st.vs) * 3.6);
   gAlt.set(st.tel.altitude);

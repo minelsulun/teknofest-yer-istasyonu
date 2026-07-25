@@ -34,7 +34,8 @@ export function render() {
     const meta = el.querySelector('.meta2');
 
     const hasFix = g.gpsFix === 1;
-    const ctext = hasFix
+    const hasCoords = Number.isFinite(g.lat) && Number.isFinite(g.lon) && (g.lat !== 0 || g.lon !== 0);
+    const ctext = hasFix || hasCoords
       ? `${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}`
       : 'geçersiz (fix yok)';
     if (coords.textContent !== ctext) coords.textContent = ctext;
@@ -44,7 +45,12 @@ export function render() {
 
     const age = st.gpsAgeMs;
     const ageTxt = age != null && age > 5000 ? ` · ${(age / 1000).toFixed(0)} sn önce` : '';
-    const mtext = `${g.satellites} uydu · HDOP ${g.hdop.toFixed(1)} · ${g.speedKmh.toFixed(0)} km/h${ageTxt}`;
+    let mtext;
+    if (g.gpsAlt != null && Number.isFinite(g.gpsAlt)) {
+      mtext = `${g.satellites} uydu · GPS irt ${g.gpsAlt.toFixed(1)} m${ageTxt}`;
+    } else {
+      mtext = `${g.satellites} uydu · HDOP ${(g.hdop ?? 0).toFixed(1)} · ${(g.speedKmh ?? 0).toFixed(0)} km/h${ageTxt}`;
+    }
     if (meta.textContent !== mtext) meta.textContent = mtext;
   }
 }

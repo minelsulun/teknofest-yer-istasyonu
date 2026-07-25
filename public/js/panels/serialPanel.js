@@ -12,6 +12,10 @@ export function init() {
   body = document.getElementById('serial-body');
   body.innerHTML = `
     <div class="srow"><label>Kaynak</label><select id="sp-source"></select></div>
+    <p style="margin:0 0 4px;font-size:11px;color:var(--dim);line-height:1.35">
+      Tek COM yeter: <code>[UKB]</code> → roket, <code>[GY]</code> → görev yükü (otomatik).
+      Kaynak seçimi yalnızca portun hangi adla açılacağını belirler.
+    </p>
     <div class="srow"><label>Port</label><select id="sp-port"></select>
       <button class="btn small" id="sp-refresh" title="Portları yenile">↻</button></div>
     <div class="srow"><label>Baud</label><select id="sp-baud"></select></div>

@@ -40,27 +40,29 @@ export class Hub {
   now() { return performance.now(); }
 
   ingest(sourceName, chunk) {
-    const src = this.sources[sourceName];
-    if (!src) return;
+    const entry = this.sources[sourceName];
+    if (!entry) return;
     const now = this.now();
     this.logger?.rawChunk(sourceName, chunk, now);
 
     let packets = [];
     try {
-      packets = src.framer.push(chunk);
+      packets = entry.framer.push(chunk);
     } catch (e) {
       this.onDecodeError(sourceName, e);
       return;
     }
 
     for (const pkt of packets) {
+      // Tek COM demux: [UKB]→rocket, [GY]→payload; yoksa bağlanan kaynak
+      const targetName = (pkt._route && this.sources[pkt._route]) ? pkt._route : sourceName;
+      const src = this.sources[targetName];
       src.stats.onPacket(now, pkt._id);
       if (pkt._rssi != null) src.link.setRssi(pkt._rssi);
 
-      if (pkt._id === 1) {
+      if (pkt._id === 1 || pkt._id === 3) {
         const prevPhase = src.flight.phase;
         const prevRecovery = src.flight.tel?.recovery ?? 0;
-        // Pico metin: hazır Link=% ; binary: seq'den hesapla
         if (pkt._link && (pkt._link.pct != null || pkt._link.rssiRaw != null)) {
           src.link.applyFromText(pkt._link);
         } else if (pkt.packetSeq != null) {
@@ -70,14 +72,33 @@ export class Hub {
 
         src.flight.updateTel(pkt, now);
         this.#pushSeries(src, now, pkt.altitude, src.flight.vs);
+
+        // P3/GY: telemetri satırında gömülü GPS
+        if (pkt._id === 3 && pkt.lat != null && Number.isFinite(pkt.lat)) {
+          const gps = {
+            lat: pkt.lat,
+            lon: pkt.lon,
+            speedKmh: pkt.speedKmh ?? 0,
+            satellites: pkt.satellites ?? 0,
+            hdop: pkt.hdop ?? 0,
+            gpsFix: pkt.gpsFix ?? 0,
+            gpsAlt: pkt.gpsAlt ?? null,
+          };
+          src.flight.updateGps(gps, now);
+          // Fix=0 olsa da geçerli koordinat varsa izle (GY sıkça fix flapping yapar)
+          if (gps.gpsFix > 0 || (gps.lat !== 0 || gps.lon !== 0)) {
+            this.#trackGps(src, gps, now);
+          }
+        }
+
         const tPlus = src.flight.t0 === null ? null : Math.round((now - src.flight.t0) / 100) / 10;
         if (src.flight.phase !== prevPhase) {
-          this.event({ kind: 'phase', source: sourceName, severity: 'INFO',
+          this.event({ kind: 'phase', source: targetName, severity: 'INFO',
             phase: src.flight.phase, tPlus,
             message: `${src.label}: faz → ${PHASES[src.flight.phase]}` });
         }
-        if (pkt.recovery !== prevRecovery) {
-          this.event({ kind: 'recovery', source: sourceName, severity: 'INFO',
+        if (pkt._id === 1 && pkt.recovery !== prevRecovery) {
+          this.event({ kind: 'recovery', source: targetName, severity: 'INFO',
             recovery: pkt.recovery, tPlus,
             message: `${src.label}: kurtarma → ${RECOVERY_LABELS[pkt.recovery] ?? pkt.recovery}` });
         }
@@ -86,7 +107,7 @@ export class Hub {
         src.flight.updateGps(pkt, now);
         if (pkt.gpsFix > 0) this.#trackGps(src, pkt, now);
       }
-      this.logger?.telemetry(sourceName, pkt, now);
+      this.logger?.telemetry(targetName, pkt, now);
       const every = this.cfg.log.printEveryNth || 1;
       if (++this.printCounter % every === 0) {
         console.log(formatPacketLine(src.label, pkt, src.link.snapshot()));

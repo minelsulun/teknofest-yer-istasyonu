@@ -114,5 +114,17 @@ export const store = {
     this.sel = name;
     this.dirty = this.seriesDirty = this.gpsDirty = true;
   },
-  selState() { return this.sources[this.sel] ?? null; },
+  /** Seçili kaynakta tel yoksa canlı telemetrisi olan kaynağa düş (tek COM GY vb.) */
+  selState() {
+    const preferred = this.sources[this.sel] ?? null;
+    if (preferred?.tel) return preferred;
+    for (const name of ['rocket', 'payload']) {
+      const st = this.sources[name];
+      if (st?.tel) return st;
+    }
+    for (const st of Object.values(this.sources)) {
+      if (st?.tel) return st;
+    }
+    return preferred;
+  },
 };

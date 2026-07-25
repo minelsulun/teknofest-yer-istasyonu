@@ -161,12 +161,65 @@ button.btn.armed { border-color: var(--green); color: var(--green); }
 .panel h3 small { font-weight: 450; letter-spacing: .02em; text-transform: none; }
 
 /* ── Sol sütun ─────────────────────────────────────────────────────── */
+.tel-stack { display: flex; flex-direction: column; gap: 10px; }
+.tel-section {
+  border: 1px solid var(--border);
+  border-radius: var(--r-m);
+  padding: 8px;
+  background: rgba(10, 15, 22, .45);
+}
+.tel-section.tone-rocket {
+  border-color: rgba(77, 210, 255, .28);
+  box-shadow: inset 3px 0 0 var(--cyan);
+}
+.tel-section.tone-payload {
+  border-color: rgba(255, 180, 84, .42);
+  background: linear-gradient(180deg, rgba(255, 180, 84, .07) 0%, rgba(10, 15, 22, .35) 48%);
+  box-shadow: inset 3px 0 0 var(--amber), 0 0 24px rgba(255, 180, 84, .06);
+}
+.tel-head {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 11px; font-weight: 750; letter-spacing: .14em;
+  margin: 0 2px 8px; color: var(--fg-2);
+}
+.tel-section.tone-rocket .tel-head { color: var(--cyan); }
+.tel-section.tone-payload .tel-head { color: var(--amber); }
+.tel-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: currentColor; opacity: .45;
+}
+.tel-section.is-live .tel-dot {
+  opacity: 1;
+  box-shadow: 0 0 8px currentColor;
+}
+.tel-live {
+  margin-left: auto;
+  font-size: 9px; font-weight: 700; letter-spacing: .1em;
+  color: var(--green);
+  border: 1px solid rgba(74, 222, 128, .45);
+  background: rgba(74, 222, 128, .1);
+  border-radius: 999px; padding: 1px 7px;
+}
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .card {
   background: var(--panel); border: 1px solid var(--border);
   border-radius: var(--r-m); padding: 9px 11px; box-shadow: var(--shadow);
   position: relative; overflow: hidden;
 }
+.tone-payload .card {
+  border-color: rgba(255, 180, 84, .22);
+  background: linear-gradient(180deg, #1a1620 0%, #121018 100%);
+}
+.tone-payload .card.hi {
+  border-color: rgba(255, 180, 84, .4);
+}
+.tone-payload .card.gas {
+  background: linear-gradient(180deg, rgba(255, 180, 84, .14) 0%, #141018 100%);
+}
+.tone-payload .card .v { font-size: 22px; }
+.tone-payload .card.hi .v { font-size: 24px; color: #ffe0b0; }
+.tone-payload .card.gas .k { color: var(--amber); }
+.tone-payload .card.gas .v { color: var(--amber); font-size: 20px; }
 .card .k { font-size: 9.5px; font-weight: 650; color: var(--dim); letter-spacing: .12em; }
 .card .v { font-size: 21px; font-weight: 700; margin-top: 3px; line-height: 1.15; }
 .card .v small { font-size: 11px; color: var(--dim); font-weight: 500; font-family: var(--font-ui); }
@@ -294,8 +347,6 @@ button.btn.armed { border-color: var(--green); color: var(--green); }
 }
 .chip.r { color: var(--cyan); background: var(--cyan-soft); }
 .chip.p { color: var(--amber); background: var(--amber-soft); }
-.card.payload .k { color: var(--amber); }
-.card.payload .v { font-size: 16px; }
 .gps-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 3px 0; }
 .gps-row + .gps-row { border-top: 1px solid var(--border-soft); }
 .gps-row .who { font-size: 10px; font-weight: 800; letter-spacing: .08em; width: 52px; flex-shrink: 0; }
