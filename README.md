@@ -53,7 +53,8 @@ Seri port / Simülatör → Framer (resync) → Decoder (tablo güdümlü) → F
                                                                    → Logger (.bin + .jsonl)
 ```
 
-- Paket tanımları **tek yerde**: `src/protocol/packets.js` (0x01 telemetri 25 B, 0x02 GPS 14 B) — bkz. `docs/Yer_Istasyonu_LoRa_Telemetri_Spesifikasyonu.md`
+- Paket tanımları **tek yerde**: `src/protocol/packets.js` — **v1.1**: 0x01 telemetri **26 B** (+`packet_seq`), 0x02 GPS 14 B — bkz. `docs/Yer_Istasyonu_LoRa_Paket_v1.1_Sinyal_Kalitesi.md`
+- Link / çekim kalitesi: P1 `packet_seq` kaybından %; Pico metin satırındaki `Link=` da okunur
 - Uçuş durum **bit pozisyonları**: `config/default.json` → UKB §4.5 (kalkış…ana paraşüt emri)
 - Terminal basım formatı: `src/log/formatter.js` (hakem formatı gelince tek fonksiyon değişir)
 - Hata kodları kataloğu: `src/errors/errorCodes.js` (E1xx iletişim, E2xx sensör, E3xx uçuş, E4xx yer istasyonu)

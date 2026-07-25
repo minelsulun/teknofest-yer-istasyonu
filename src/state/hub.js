@@ -4,6 +4,7 @@
 import { Framer } from '../serial/framer.js';
 import { SourceStats } from './stats.js';
 import { FlightState, PHASES } from './flightState.js';
+import { LinkQuality } from './linkQuality.js';
 import { RECOVERY_LABELS } from '../protocol/packets.js';
 import { formatPacketLine, formatEventLine } from '../log/formatter.js';
 
@@ -16,19 +17,21 @@ export class Hub {
     this.logger = logger;
     this.onDecodeError = onDecodeError;
     this.sources = {};
-    this.events = [];        // son olaylar (hello backfill)
-    this.eventQueue = [];    // bir sonraki frame ile gidecekler
+    this.events = [];
+    this.eventQueue = [];
     this.printCounter = 0;
+    const rssiAppend = !!config.serial?.rssiAppend;
     for (const [name, sc] of Object.entries(config.sources)) {
       this.sources[name] = {
         label: sc.label,
-        framer: new Framer(),
+        framer: new Framer({ rssiAppend }),
         stats: new SourceStats(sc.nominalHz),
         flight: new FlightState(config),
-        deltas: [],                          // frame başına yeni [t, alt, vs] üçlüleri
-        series: { t: [], alt: [], vs: [] },  // tam uçuş (hello backfill)
-        gpsTrack: { lat: [], lon: [] },      // sürüklenme izi (hello backfill)
-        gpsDeltas: [],                       // frame başına yeni [lat, lon] çiftleri
+        link: new LinkQuality(),
+        deltas: [],
+        series: { t: [], alt: [], vs: [] },
+        gpsTrack: { lat: [], lon: [] },
+        gpsDeltas: [],
         lastTrackAt: 0, lastTrackLat: 0, lastTrackLon: 0,
       };
     }
@@ -52,9 +55,19 @@ export class Hub {
 
     for (const pkt of packets) {
       src.stats.onPacket(now, pkt._id);
+      if (pkt._rssi != null) src.link.setRssi(pkt._rssi);
+
       if (pkt._id === 1) {
         const prevPhase = src.flight.phase;
         const prevRecovery = src.flight.tel?.recovery ?? 0;
+        // Pico metin: hazır Link=% ; binary: seq'den hesapla
+        if (pkt._link && (pkt._link.pct != null || pkt._link.rssiRaw != null)) {
+          src.link.applyFromText(pkt._link);
+        } else if (pkt.packetSeq != null) {
+          src.link.noteSeq(pkt.packetSeq);
+        }
+        if (pkt._rssi != null) src.link.setRssi(pkt._rssi);
+
         src.flight.updateTel(pkt, now);
         this.#pushSeries(src, now, pkt.altitude, src.flight.vs);
         const tPlus = src.flight.t0 === null ? null : Math.round((now - src.flight.t0) / 100) / 10;
@@ -69,13 +82,15 @@ export class Hub {
             message: `${src.label}: kurtarma → ${RECOVERY_LABELS[pkt.recovery] ?? pkt.recovery}` });
         }
       } else if (pkt._id === 2) {
+        if (pkt._link?.rssiRaw != null) src.link.applyFromText(pkt._link);
         src.flight.updateGps(pkt, now);
         if (pkt.gpsFix > 0) this.#trackGps(src, pkt, now);
       }
       this.logger?.telemetry(sourceName, pkt, now);
-      // Terminal basımı (format: src/log/formatter.js — tek yer)
       const every = this.cfg.log.printEveryNth || 1;
-      if (++this.printCounter % every === 0) console.log(formatPacketLine(src.label, pkt));
+      if (++this.printCounter % every === 0) {
+        console.log(formatPacketLine(src.label, pkt, src.link.snapshot()));
+      }
     }
   }
 
@@ -161,6 +176,7 @@ export class Hub {
       out[name] = {
         label: src.label,
         ...src.flight.snapshot(now),
+        link: src.link.snapshot(),
         stats: src.stats.snapshot(now, src.framer.stats),
       };
     }

@@ -39,6 +39,7 @@ export class Simulator {
       payload: { lat: site.lat, lon: site.lon, az: 70 * d2r, speedMs: 0, due: 0 },
     };
     this.frozenAlt = null;
+    this.seq = { rocket: 0, payload: 0 };
   }
 
   get finished() { return this.t > EVENTS.payloadLandT + 30; }
@@ -85,6 +86,7 @@ export class Simulator {
 
     const altNoisy = Math.max(0, alt + gaussian(this.rnd, 1.5));
     const bits = this.#statusBits(source, t);
+    const packetSeq = this.seq[source] = (this.seq[source] + 1) & 0xff;
     return encode(P1, {
       pressure: isaPressure(this.cfg.sim.launchSite.groundMslM + altNoisy) + gaussian(this.rnd, 0.3),
       altitude: altNoisy,
@@ -94,6 +96,7 @@ export class Simulator {
       rocketAngle: Math.max(0, Math.min(180, Math.round(tilt))),
       recovery: this.#recovery(source, t),
       statusBits: bits,
+      packetSeq,
     });
   }
 

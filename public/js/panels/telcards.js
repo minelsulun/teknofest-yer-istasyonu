@@ -1,5 +1,6 @@
 import { store } from '../store.js';
 import { makeTween } from '../lib/tween.js';
+import { signalBarsHtml } from '../lib/signalBars.js';
 
 const RECOVERY = { 0: 'AÇILMADI', 2: 'SÜRÜKLENME', 3: 'ANA', 4: 'İKİSİ DE' };
 let el;
@@ -28,8 +29,8 @@ export function init() {
   card('angle', 'ROKET AÇISI', { unit: '° dikeyden' });
   card('maxAlt', 'MAKS. İRTİFA', { unit: 'm', tween: (v) => v.toFixed(0) });
   card('recovery', 'KURTARMA');
+  card('link', 'ÇEKİM');
   card('phase', 'FAZ', { wide: true });
-  // sekmeler kaldırıldı: görev yükü özeti tek kompakt kartta
   card('payload', 'GÖREV YÜKÜ', { wide: true });
   C.payload.root.parentElement.classList.add('payload');
 }
@@ -48,6 +49,13 @@ function setTrend(key, dir) {
   if (c.trend.className !== cls) c.trend.className = cls;
 }
 
+function linkCls(pct) {
+  if (pct == null) return '';
+  if (pct >= 90) return 'ok';
+  if (pct >= 40) return '';
+  return 'warn';
+}
+
 export function render() {
   const st = store.selState();
   if (!st?.tel) return;
@@ -63,11 +71,26 @@ export function render() {
 
   const rec = RECOVERY[t.recovery] ?? String(t.recovery);
   setPlain('recovery', `<span class="statdot${t.recovery >= 2 ? ' ok' : ''}"></span>${rec}`, t.recovery >= 2 ? 'ok' : '');
+
+  const L = st.link;
+  if (L?.pct != null) {
+    const extra = [];
+    if (L.rssiDbm != null) extra.push(`${L.rssiDbm} dBm`);
+    const bars = signalBarsHtml(L.pct, { label: L.label, showPct: true });
+    const tail = extra.length ? `<small class="sigextra"> · ${extra.join(' · ')}</small>` : '';
+    setPlain('link', bars + tail, linkCls(L.pct));
+  } else {
+    setPlain('link', signalBarsHtml(null, { showPct: false }));
+  }
+
   setPlain('phase', st.phaseName ?? '—');
 
   const p = store.sources.payload;
   if (p?.tel) {
+    const pl = p.link?.pct != null
+      ? ` · ${signalBarsHtml(p.link.pct, { compact: true, showPct: true, label: null })}`
+      : '';
     setPlain('payload',
-      `${p.tel.altitude.toFixed(0)}<small> m</small> · ${p.vs > 0 ? '+' : ''}${p.vs.toFixed(1)}<small> m/s</small> · ${p.phaseName}`);
+      `${p.tel.altitude.toFixed(0)}<small> m</small> · ${p.vs > 0 ? '+' : ''}${p.vs.toFixed(1)}<small> m/s</small> · ${p.phaseName}${pl}`);
   }
 }

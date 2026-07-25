@@ -6,7 +6,7 @@ import { mulberry32, gaussian } from '../src/util/prng.js';
 
 const tel = (altitude, over = {}) => ({
   _id: 1, pressure: 900, altitude, pitch: 80, roll: 0, yaw: 40,
-  rocketAngle: 10, recovery: 0, statusBits: 0, ...over,
+  rocketAngle: 10, recovery: 0, statusBits: 0, packetSeq: 0, ...over,
 });
 
 test('fırlatma tespiti + T0 kestirimi', () => {

@@ -183,6 +183,34 @@ button.btn.armed { border-color: var(--green); color: var(--green); }
 }
 .statdot.ok { background: var(--green); box-shadow: 0 0 8px rgba(74,222,128,.6); }
 
+/* WiFi tarzı çekim / link çubukları */
+.sigbars {
+  display: inline-flex; align-items: flex-end; gap: 3px;
+  height: 22px; vertical-align: middle;
+}
+.sigbars .sigbar {
+  display: block; width: 5px; height: var(--h, 40%);
+  border-radius: 1.5px 1.5px 0 0;
+  background: rgba(230, 237, 245, 0.12);
+  transition: background .2s ease, box-shadow .2s ease;
+}
+.sigbars .sigbar.on { background: currentColor; }
+.sigbars .sigmeta {
+  margin-left: 8px; font-size: 13px; font-weight: 650;
+  font-family: var(--font-num); align-self: center; letter-spacing: .02em;
+}
+.sigbars.tone-good { color: var(--green); }
+.sigbars.tone-fair { color: #7dd3fc; }
+.sigbars.tone-weak { color: var(--amber); }
+.sigbars.tone-crit { color: var(--red); }
+.sigbars.tone-none { color: var(--dim); }
+.sigbars.tone-good .sigbar.on { box-shadow: 0 0 6px rgba(74, 222, 128, .45); }
+.sigbars.compact { height: 14px; gap: 2px; }
+.sigbars.compact .sigbar { width: 3.5px; }
+.sigbars.compact .sigmeta { font-size: 11px; margin-left: 6px; font-weight: 600; }
+.card .v:has(.sigbars) { display: flex; align-items: center; gap: 2px; font-size: 18px; }
+.card .v .sigextra { font-size: 11px; color: var(--dim); font-weight: 500; }
+#health-body .sigbars { vertical-align: middle; }
 .gaugewrap {
   display: flex; gap: 8px; justify-content: space-around; align-items: center;
   background: var(--panel); border: 1px solid var(--border);

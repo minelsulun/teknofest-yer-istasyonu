@@ -3,7 +3,9 @@
   "mission": { "name": "YÜKSEK İRTİFA" },
   "serial": {
     "defaultBaud": 9600,
-    "bauds": [9600, 19200, 38400, 57600, 115200]
+    "bauds": [9600, 19200, 38400, 57600, 115200],
+    "rssiAppend": false,
+    "_rssiComment": "E22/E220 RSSI enable ise true — payload sonrası +1 bayt (P1=27, P2=15)"
   },
   "sources": {
     "rocket":  { "label": "ROKET",      "nominalHz": 0.67 },

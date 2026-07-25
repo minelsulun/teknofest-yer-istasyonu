@@ -23,6 +23,7 @@ test('roundtrip 0x01: 300 rastgele değer seti', () => {
       rocketAngle: Math.floor(rnd() * 181),
       recovery: [0, 2, 3, 4][Math.floor(rnd() * 4)],
       statusBits: Math.floor(rnd() * 65536),
+      packetSeq: Math.floor(rnd() * 256),
     };
     const p = decode(P1, encode(P1, v));
     assert.equal(p.pressure, Math.fround(v.pressure));
@@ -33,6 +34,7 @@ test('roundtrip 0x01: 300 rastgele değer seti', () => {
     assert.equal(p.rocketAngle, v.rocketAngle);
     assert.equal(p.recovery, v.recovery);
     assert.equal(p.statusBits, v.statusBits);
+    assert.equal(p.packetSeq, v.packetSeq);
   }
 });
 
@@ -65,7 +67,7 @@ test('encode → framer → decode: sıra ve bütünlük korunur', () => {
     if (rnd() < 0.7) {
       const alt = i * 10;
       sent.push({ id: 1, mark: alt });
-      bufs.push(encode(P1, { pressure: 900, altitude: alt, pitch: 0, roll: 0, yaw: 0, rocketAngle: 5, recovery: 0, statusBits: 0 }));
+      bufs.push(encode(P1, { pressure: 900, altitude: alt, pitch: 0, roll: 0, yaw: 0, rocketAngle: 5, recovery: 0, statusBits: 0, packetSeq: i & 0xff }));
     } else {
       const sats = i % 41;
       sent.push({ id: 2, mark: sats });

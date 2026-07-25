@@ -10,7 +10,7 @@ const P2 = PACKETS.get(0x02);
 
 // altitude alanı benzersiz işaret olarak kullanılır: kabul edilen her paketin
 // gerçekten gönderilmiş bir paket olduğu (sahte çerçeve olmadığı) böyle kanıtlanır.
-const mkP1 = (alt) => encode(P1, { pressure: 900, altitude: alt, pitch: 10, roll: 5, yaw: 100, rocketAngle: 45, recovery: 0, statusBits: 1 });
+const mkP1 = (alt) => encode(P1, { pressure: 900, altitude: alt, pitch: 10, roll: 5, yaw: 100, rocketAngle: 45, recovery: 0, statusBits: 1, packetSeq: 0 });
 const mkP2 = (lat) => encode(P2, { lat, lon: 33.1936, speedKmh: 120, satellites: 9, hdop: 1.5, gpsFix: 1 });
 
 test('tek chunk içinde ardışık karışık paketler', () => {

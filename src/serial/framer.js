@@ -1,12 +1,7 @@
-// Sync byte'sız binary akışta çerçeveleme + yeniden senkronizasyon.
+// Sync byte'sız binary akışta çerçeveleme + yeniden senkronizasyon (v1.1: P1=26 B).
 //
-// Protokolde başlık/CRC olmadığından sınır tespiti: ID byte'ı + bilinen uzunluk + sanity denetimi.
-// Denetim geçmezse 1 byte kaydırılır (uzunluk kadar atlanmaz!): bozulma sonrası gerçek paket
-// sınırı en fazla MAX_PACKET_LEN-1 byte ileridedir, bu yüzden kilitlenme garanti geri gelir.
-// UART chunk'ları keyfî bölünüp birleşebilir (LoRa gerçeği) — kısmi paket tamponda bekletilir.
-//
-// UKB USB CDC debug (metin + "P1 HEX (25): …") otomatik algılanır → CdcHexParser'a geçer.
-// LoRa E32 transparent UART her zaman ham binary kalır.
+// Opsiyonel E22/E220: payload ardına 1 bayt RSSI (config.serial.rssiAppend).
+// Metin akışı (Pico print) → CdcHexParser.
 
 import { PACKETS } from '../protocol/packets.js';
 import { decode, violation } from '../protocol/decoder.js';
@@ -16,14 +11,18 @@ const MAX_BUF = 4096;
 const PEEK_MAX = 2048;
 
 export class Framer {
-  constructor() {
+  /**
+   * @param {{ rssiAppend?: boolean }} [opts]
+   *   rssiAppend: E22 RSSI enable — paket sonrası 1 bayt RSSI (pkt._rssi)
+   */
+  constructor(opts = {}) {
+    this.rssiAppend = !!opts.rssiAppend;
     this.buf = Buffer.alloc(0);
-    this.peek = Buffer.alloc(0); // CDC işaretini yakalamak için kısa pencere
+    this.peek = Buffer.alloc(0);
     this.stats = { packets: 0, resyncBytes: 0, droppedBytes: 0, lastViolation: null, mode: 'binary' };
     this.cdc = null;
   }
 
-  // chunk: Buffer → kabul edilen çözülmüş paket dizisi (sıralı)
   push(chunk) {
     if (!chunk?.length) return [];
 
@@ -33,13 +32,12 @@ export class Framer {
       return out;
     }
 
-    // CDC işaretini kaçırmamak için son baytları tut; algılanınca tüm pencereyi yeniden besle
     this.peek = this.peek.length ? Buffer.concat([this.peek, chunk]) : Buffer.from(chunk);
     if (this.peek.length > PEEK_MAX) this.peek = this.peek.subarray(this.peek.length - PEEK_MAX);
 
     if (looksLikeCdc(this.peek)) {
       this.cdc = new CdcHexParser();
-      this.stats.mode = 'cdc-hex';
+      this.stats.mode = 'text';
       this.buf = Buffer.alloc(0);
       const out = this.cdc.push(this.peek);
       this.peek = Buffer.alloc(0);
@@ -47,7 +45,6 @@ export class Framer {
       return out;
     }
 
-    // Birkaç başarılı binary paketten sonra peek'i bırak (LoRa yolu)
     const out = this.#pushBinary(chunk);
     if (this.stats.packets >= 3) this.peek = Buffer.alloc(0);
     return out;
@@ -73,16 +70,20 @@ export class Framer {
         this.#skip1(null);
         continue;
       }
-      if (this.buf.length < defn.length) break;
+      const need = defn.length + (this.rssiAppend ? 1 : 0);
+      if (this.buf.length < need) break;
       const pkt = decode(defn, this.buf);
       const bad = violation(defn, pkt);
       if (bad) {
         this.#skip1(bad);
         continue;
       }
+      if (this.rssiAppend) {
+        pkt._rssi = this.buf[defn.length];
+      }
       out.push(pkt);
       this.stats.packets++;
-      this.buf = this.buf.subarray(defn.length);
+      this.buf = this.buf.subarray(need);
     }
     return out;
   }
